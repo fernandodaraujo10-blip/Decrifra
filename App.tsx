@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart2,
   Bell,
@@ -37,7 +37,18 @@ import { AnalysisMode, ContentType, interpretMovie } from './geminiService';
 import { MovieAnalysis } from './types';
 import { runUnifiedSearch } from './src/core/search-engine';
 import { UnifiedSearchResult } from './src/core/types';
-import DecifraResultScreen from './src/components/DecifraResultScreen';
+import { LoginModal } from './src/components/LoginModal';
+import {
+  checkUserPlan,
+  logoutUser,
+  startMercadoPagoCheckout,
+  subscribeToAuthState,
+} from './src/services/authAndBilling';
+import {
+  loadUserProgressFromCloud,
+  saveUserProgressToCloud,
+} from './src/services/userSync';
+const DecifraResultScreen = lazy(() => import('./src/components/DecifraResultScreen'));
 
 type AppTab = 'home' | 'movies_series' | 'books' | 'music' | 'store' | 'settings';
 type UserPlan = 'free' | 'pro' | 'premium';
@@ -243,8 +254,8 @@ const SuggestionsSection: React.FC<{ onSelect: (id: string) => void; onViewAll: 
 };
 
 const HomeHeroBanner: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => (
-  <section className="relative h-full rounded-[1.7rem] overflow-hidden border border-amber-500/20 shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[148px]">
-    <img src={HOME_HERO_BANNER_URL} alt="Banner Decifra" className="absolute inset-0 w-full h-full object-cover" />
+  <section className="relative h-full rounded-[1.7rem] overflow-hidden border border-amber-500/20 shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[148px] bg-[#140F0A]">
+    <img src={HOME_HERO_BANNER_URL} alt="Banner Decifra" className="absolute inset-0 w-full h-full object-contain object-center" />
     <button
       onClick={onOpenSettings}
       className="absolute top-2 right-2 z-10 w-11 h-11 rounded-full bg-transparent"
@@ -298,13 +309,14 @@ const SearchInput: React.FC<{
   showSuggestions: boolean;
   suggestions: SearchSuggestionItem[];
   showCameraButton?: boolean;
+  mediaKind?: 'movie' | 'book' | 'music';
   examples?: string[];
   onChange: (value: string) => void;
   onFocus: () => void;
   onBlur: () => void;
   onSubmit: () => void;
-  onSelectSuggestion: (value: string) => void;
-}> = ({ value, placeholder, loading, showSuggestions, suggestions, showCameraButton = false, examples, onChange, onFocus, onBlur, onSubmit, onSelectSuggestion }) => {
+  onSelectSuggestion: (value: string, poster?: string | null) => void;
+}> = ({ value, placeholder, loading, showSuggestions, suggestions, showCameraButton = false, mediaKind = 'music', examples, onChange, onFocus, onBlur, onSubmit, onSelectSuggestion }) => {
   const uploadInputRef = React.useRef<HTMLInputElement>(null);
   const cameraInputRef = React.useRef<HTMLInputElement>(null);
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
@@ -362,7 +374,14 @@ const SearchInput: React.FC<{
         onChange={(e) => onChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
-        onKeyDown={(e) => e.key === 'Enter' && onSubmit()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            onBlur();
+            onSubmit();
+          } else if (e.key === 'Escape') {
+            onBlur();
+          }
+        }}
         className="w-full pl-9 pr-28 h-10 rounded-xl bg-white border border-[#DED7CB] text-[#3E3228] placeholder:text-[#A89D8E] outline-none text-sm"
       />
       <div className="absolute right-2 flex items-center gap-1.5">
@@ -401,20 +420,42 @@ const SearchInput: React.FC<{
     </div>
     {showSuggestions && suggestions.length > 0 && (
       <div className="absolute left-0 right-0 top-full mt-2 rounded-2xl border border-[#DED7CB] bg-white shadow-2xl overflow-hidden z-20">
-        {suggestions.map((item) => (
-          <button key={item.id} onMouseDown={(e) => e.preventDefault()} onClick={() => onSelectSuggestion(item.title)} className="w-full flex items-center gap-3 p-3 border-b border-[#F0EAE0] last:border-b-0 text-left hover:bg-[#FAF7F2] transition-colors">
-            {item.poster ? (
-              <img src={item.poster} alt={item.title} className="w-10 h-14 rounded-lg object-cover" />
-            ) : (
-              <div className="w-10 h-14 rounded-lg bg-[#EFE7DB] flex items-center justify-center text-[#7C6F61]">
-                {item.kind === 'history' ? <Clock3 size={14} strokeWidth={1.5} /> : <Music2 size={14} strokeWidth={1.5} />}
-              </div>
-            )}
-            <div>
-              <p className="text-[#332A22] text-sm font-semibold leading-tight">{item.title}</p>
-            </div>
+        <div className="flex items-center justify-between px-3 py-1.5 bg-[#FAF7F2] border-b border-[#F0EAE0] text-[11px] text-[#7C6F61]">
+          <span>Sugestões encontradas</span>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onBlur}
+            className="font-semibold text-[#8D621F] hover:underline"
+          >
+            Fechar (Esc)
           </button>
-        ))}
+        </div>
+        <div className="max-h-60 overflow-y-auto">
+          {suggestions.map((item) => (
+            <button key={item.id} onMouseDown={(e) => e.preventDefault()} onClick={() => onSelectSuggestion(item.title, item.poster)} className="w-full flex items-center gap-3 p-3 border-b border-[#F0EAE0] last:border-b-0 text-left hover:bg-[#FAF7F2] transition-colors">
+              {item.poster ? (
+                <img src={item.poster} alt={item.title} className="w-10 h-14 rounded-lg object-cover shrink-0" />
+              ) : (
+                <div className="w-10 h-14 rounded-lg bg-[#EFE7DB] flex items-center justify-center text-[#7C6F61] shrink-0">
+                  {item.kind === 'history' ? (
+                    <Clock3 size={14} strokeWidth={1.5} />
+                  ) : mediaKind === 'book' ? (
+                    <BookOpen size={14} strokeWidth={1.5} />
+                  ) : mediaKind === 'movie' ? (
+                    <Film size={14} strokeWidth={1.5} />
+                  ) : (
+                    <Music2 size={14} strokeWidth={1.5} />
+                  )}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-[#332A22] text-sm font-semibold leading-tight truncate">{item.title}</p>
+                {item.subtitle && <p className="text-[#7C6F61] text-xs truncate mt-0.5">{item.subtitle}</p>}
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
     )}
 
@@ -617,7 +658,18 @@ const SettingsRow: React.FC<{
   right?: React.ReactNode;
   onClick?: () => void;
 }> = ({ icon, title, subtitle, right, onClick }) => (
-  <button onClick={onClick} className="w-full text-left flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E0D3] last:border-b-0">
+  <div
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onClick={onClick}
+    onKeyDown={(e) => {
+      if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        onClick();
+      }
+    }}
+    className={`w-full text-left flex items-center justify-between gap-3 py-2.5 border-b border-[#E8E0D3] last:border-b-0 ${onClick ? 'cursor-pointer' : ''}`}
+  >
     <div className="flex items-center gap-3">
       <div className="w-8 h-8 rounded-full bg-[#EFE7DB] flex items-center justify-center">{icon}</div>
       <div>
@@ -626,7 +678,7 @@ const SettingsRow: React.FC<{
       </div>
     </div>
     {right ?? <ChevronRight size={18} strokeWidth={1.5} className="text-[#9D8D7A]" />}
-  </button>
+  </div>
 );
 
 const PremiumAccountCard: React.FC<{ userPlan: UserPlan; onClick: () => void }> = ({ userPlan, onClick }) => (
@@ -669,18 +721,20 @@ const BottomNav: React.FC<{ activeTab: AppTab; onChange: (tab: AppTab) => void }
     { id: 'settings', label: 'CONFIG.', icon: Settings },
   ];
   return (
-    <nav className="absolute bottom-0 left-0 z-[1000] border-t bg-[#F2ECE2] border-[#DDD4C7] flex justify-around items-center rounded-t-[1.2rem] w-full" style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <button key={item.id} onClick={() => onChange(item.id)} className={`nav-tab ${activeTab === item.id ? 'active' : ''}`}>
-            <div className="tab-icon-wrapper">
-              <Icon size={19} strokeWidth={1.6} />
-            </div>
-          <span className="tab-label">{item.label}</span>
-        </button>
-        );
-      })}
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[1000] border-t bg-[#F2ECE2] border-[#DDD4C7] rounded-t-[1.2rem]" style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="max-w-5xl mx-auto w-full h-full flex justify-around items-center">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button key={item.id} onClick={() => onChange(item.id)} className={`nav-tab ${activeTab === item.id ? 'active' : ''}`}>
+              <div className="tab-icon-wrapper">
+                <Icon size={19} strokeWidth={1.6} />
+              </div>
+              <span className="tab-label">{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 };
@@ -689,7 +743,44 @@ const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [userPlan, setUserPlan] = useState<UserPlan>('free');
   const [userId, setUserId] = useState('');
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [selectedMoviePoster, setSelectedMoviePoster] = useState<string | null>(null);
+  const [selectedBookPoster, setSelectedBookPoster] = useState<string | null>(null);
+  const [selectedMusicPoster, setSelectedMusicPoster] = useState<string | null>(null);
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthState(async (user) => {
+      if (user) {
+        setIsLoggedIn(true);
+        setUserId(user.uid);
+        setUserEmail(user.email || user.displayName || 'Usuário conectado');
+        try {
+          const [plan, cloudProgress] = await Promise.all([
+            checkUserPlan().catch(() => 'free' as const),
+            loadUserProgressFromCloud(user.uid).catch(() => null),
+          ]);
+          setUserPlan(plan);
+          localStorage.setItem('cine_exegese_plan', plan);
+          if (cloudProgress) {
+            if (cloudProgress.recentMovies?.length) setRecentMovies(cloudProgress.recentMovies);
+            if (cloudProgress.recentSeries?.length) setRecentSeries(cloudProgress.recentSeries);
+            if (cloudProgress.recentBooks?.length) setRecentBooks(cloudProgress.recentBooks);
+            if (cloudProgress.recentAuthors?.length) setRecentAuthors(cloudProgress.recentAuthors);
+            if (cloudProgress.recentTracks?.length) setRecentTracks(cloudProgress.recentTracks);
+            if (cloudProgress.recentArtists?.length) setRecentArtists(cloudProgress.recentArtists);
+          }
+        } catch {
+          // Mantém plano em cache caso offline
+        }
+      } else {
+        setIsLoggedIn(false);
+        setUserEmail(null);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
   const [toast, setToast] = useState<string | null>(null);
 
   const [moviesQuery, setMoviesQuery] = useState('');
@@ -873,10 +964,11 @@ const App: React.FC = () => {
       }
       setSearchLoading(true);
       try {
+        const remote = await runUnifiedSearch(n, 'music');
         const pool = musicSearchType === 'track'
           ? [...QUICK_SUGGESTIONS.music.track, ...recentTracks]
           : [...QUICK_SUGGESTIONS.music.artist, ...recentArtists];
-        const rs = buildLocalAutocomplete(n, pool, `music-${musicSearchType}`);
+        const rs = remote.length > 0 ? remote : buildLocalAutocomplete(n, pool, `music-${musicSearchType}`);
         if (requestId !== musicSearchRequestId.current) return;
         setSearchResults(rs);
         setShowResults(rs.length > 0);
@@ -934,10 +1026,11 @@ const App: React.FC = () => {
       }
       setBooksSearchLoading(true);
       try {
+        const remote = await runUnifiedSearch(n, 'books');
         const pool = booksSearchType === 'book'
           ? [...QUICK_SUGGESTIONS.books.book, ...recentBooks]
           : [...QUICK_SUGGESTIONS.books.author, ...recentAuthors];
-        const rs = buildLocalAutocomplete(n, pool, `books-${booksSearchType}`);
+        const rs = remote.length > 0 ? remote : buildLocalAutocomplete(n, pool, `books-${booksSearchType}`);
         if (requestId !== booksSearchRequestId.current) return;
         setBooksSearchResults(rs);
         setBooksShowResults(rs.length > 0);
@@ -1104,30 +1197,22 @@ const App: React.FC = () => {
     }
   };
 
-  const checkoutPayload = () => ({
-    planId: selectedPlanData.planId,
-    billingCycle: selectedPlanData.billingCycle,
-    price: selectedPlanData.price,
-    currency: 'BRL',
-    userId,
-    source: 'store_screen',
-  });
-
-  const simulateCheckout = async () => {
+  const processCheckout = async () => {
     setPurchaseState('processingPayment');
     setPurchaseError(null);
-    await new Promise((r) => setTimeout(r, 1200));
-    const failed = Math.random() < 0.12;
-    if (failed) {
+    try {
+      const checkout = await startMercadoPagoCheckout(selectedPlanData.planId);
+      const checkoutUrl = checkout.initPoint || checkout.sandboxInitPoint;
+      if (checkoutUrl) {
+        window.location.assign(checkoutUrl);
+        return;
+      }
       setPurchaseState('error');
-      setPurchaseError('Não foi possível processar o pagamento agora. Tente novamente.');
-      return;
+      setPurchaseError('Link de pagamento indisponível no momento.');
+    } catch (err: any) {
+      setPurchaseState('error');
+      setPurchaseError(err?.message || 'Não foi possível iniciar o pagamento no Mercado Pago agora.');
     }
-    setPurchaseState('success');
-    setUserPlan('premium');
-    localStorage.setItem('cine_exegese_plan', 'premium');
-    setToast(`Assinatura ${selectedPlanData.title} ativada com sucesso.`);
-    console.log('checkout_payload', checkoutPayload());
   };
 
   const handleSubscribe = async () => {
@@ -1137,14 +1222,21 @@ const App: React.FC = () => {
       setPurchaseState('idle');
       return;
     }
-    await simulateCheckout();
+    await processCheckout();
   };
 
   const handleRestorePurchases = async () => {
     setRestorePurchasesState('processingPayment');
-    await new Promise((r) => setTimeout(r, 900));
-    setRestorePurchasesState('restored');
-    setToast('Restauração de compras concluída.');
+    try {
+      const plan = await checkUserPlan();
+      setUserPlan(plan);
+      localStorage.setItem('cine_exegese_plan', plan);
+      setRestorePurchasesState('restored');
+      setToast(plan === 'premium' ? 'Plano Premium restaurado com sucesso.' : 'Nenhuma assinatura ativa encontrada.');
+    } catch {
+      setRestorePurchasesState('error');
+      setToast('Não foi possível verificar sua assinatura agora.');
+    }
   };
 
   const openSupport = () => {
@@ -1185,7 +1277,7 @@ const App: React.FC = () => {
             }}
             onBlur={() => window.setTimeout(() => { setShowResults(false); setShowHistory(false); }, 100)}
             onSubmit={runMusicAnalysis}
-            onSelectSuggestion={(title) => { setQuery(title); setShowHistory(false); setShowResults(false); }}
+            onSelectSuggestion={(title, poster) => { setQuery(title); setSelectedMusicPoster(poster || null); setShowHistory(false); setShowResults(false); }}
           />
           <DropdownField label="Tipo de análise" value={musicAnalysisType} isOpen={showMusicDropdown} onToggle={() => setShowMusicDropdown((v) => !v)} options={MUSIC_ANALYSIS_TYPES} onSelect={(v) => { setMusicAnalysisType(v as MusicAnalysisTypeOption); setShowMusicDropdown(false); }} />
           <div>
@@ -1203,7 +1295,7 @@ const App: React.FC = () => {
           title={musicSearchType === 'track' ? musicResult?.info?.originalTitle || query : query}
           onNewSearch={() => setMusicResult(null)}
           bannerImage={MUSIC_HERO_URL}
-          artistImage={PREMIUM_AVATAR_URL}
+          artistImage={selectedMusicPoster || PREMIUM_AVATAR_URL}
           mediaType="music"
         />
       )}
@@ -1246,6 +1338,7 @@ const App: React.FC = () => {
             placeholder={moviesSearchType === 'movie' ? "Ex.: Matrix, Interestelar, O Poderoso Chefão..." : "Ex.: Dark, Breaking Bad, Lost..."}
             loading={moviesSearchLoading}
             showCameraButton
+            mediaKind="movie"
             showSuggestions={(moviesShowResults || moviesShowHistory) && !moviesLoading}
             suggestions={moviesSuggestions}
             onChange={(v) => {
@@ -1261,7 +1354,7 @@ const App: React.FC = () => {
             }}
             onBlur={() => window.setTimeout(() => { setMoviesShowResults(false); setMoviesShowHistory(false); }, 100)}
             onSubmit={runMoviesAnalysis}
-            onSelectSuggestion={(title) => { setMoviesQuery(title); setMoviesShowHistory(false); setMoviesShowResults(false); }}
+            onSelectSuggestion={(title, poster) => { setMoviesQuery(title); setSelectedMoviePoster(poster || null); setMoviesShowHistory(false); setMoviesShowResults(false); }}
           />
           <div className="space-y-2">
             <label className="block text-[#3A2E24] text-sm font-semibold">Modo spoiler</label>
@@ -1310,7 +1403,7 @@ const App: React.FC = () => {
           title={moviesResult?.info?.originalTitle || moviesQuery}
           onNewSearch={() => setMoviesResult(null)}
           bannerImage={MOVIES_HERO_URL}
-          artistImage={PREMIUM_AVATAR_URL}
+          artistImage={selectedMoviePoster || PREMIUM_AVATAR_URL}
           mediaType="movie"
         />
       )}
@@ -1358,6 +1451,7 @@ const App: React.FC = () => {
             placeholder={booksSearchType === 'book' ? "Ex.: 1984, Dom Casmurro, O Hobbit..." : "Ex.: Machado de Assis, Tolkien, C. S. Lewis..."}
             loading={booksSearchLoading}
             showCameraButton
+            mediaKind="book"
             showSuggestions={(booksShowResults || booksShowHistory) && !booksLoading}
             suggestions={booksSuggestions}
             onChange={(v) => {
@@ -1373,7 +1467,7 @@ const App: React.FC = () => {
             }}
             onBlur={() => window.setTimeout(() => { setBooksShowResults(false); setBooksShowHistory(false); }, 100)}
             onSubmit={runBooksAnalysis}
-            onSelectSuggestion={(title) => { setBooksQuery(title); setBooksShowHistory(false); setBooksShowResults(false); }}
+            onSelectSuggestion={(title, poster) => { setBooksQuery(title); setSelectedBookPoster(poster || null); setBooksShowHistory(false); setBooksShowResults(false); }}
           />
           <DropdownField label="Tipo de análise" value={booksAnalysisType} isOpen={booksShowDropdown} onToggle={() => setBooksShowDropdown((v) => !v)} options={BOOKS_ANALYSIS_TYPES} onSelect={(v) => { setBooksAnalysisType(v as BooksAnalysisTypeOption); setBooksShowDropdown(false); }} />
           <div>
@@ -1391,7 +1485,7 @@ const App: React.FC = () => {
           title={booksSearchType === 'book' ? booksResult?.info?.originalTitle || booksQuery : booksQuery}
           onNewSearch={() => setBooksResult(null)}
           bannerImage={BOOKS_HERO_URL}
-          artistImage={PREMIUM_AVATAR_URL}
+          artistImage={selectedBookPoster || PREMIUM_AVATAR_URL}
           mediaType="book"
         />
       )}
@@ -1455,22 +1549,24 @@ const App: React.FC = () => {
     const progress = Math.min(100, Math.round(((recentMovies.length + recentSeries.length + recentBooks.length + recentTracks.length) / 12) * 100));
 
     return (
-      <div className="h-full flex flex-col gap-2">
-        <div className="basis-[22%] min-h-[150px]">
-          <HomeHeroBanner onOpenSettings={() => setActiveTab('settings')} />
+      <div className="flex flex-col gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-stretch">
+          <div className="min-h-[155px] md:min-h-[190px]">
+            <HomeHeroBanner onOpenSettings={() => setActiveTab('settings')} />
+          </div>
+
+          <div className="min-h-[120px]">
+            <HomeStatusCard
+              progress={progress}
+              onStatistics={() => setToast('Abrindo estatísticas...')}
+              onHistory={() => setToast('Abrindo histórico...')}
+            />
+          </div>
         </div>
 
-        <div className="basis-[16%] min-h-[118px]">
-          <HomeStatusCard
-            progress={progress}
-            onStatistics={() => setToast('Abrindo estatísticas...')}
-            onHistory={() => setToast('Abrindo histórico...')}
-          />
-        </div>
-
-        <section className="basis-[21%] min-h-[164px] flex flex-col gap-1">
+        <section className="flex flex-col gap-2">
           <h3 className="text-[1.5rem] serif text-[#2E241B] leading-none">Acesso Rápido</h3>
-          <div className="grid grid-cols-3 grid-rows-2 gap-2.5 flex-1 min-h-0">
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3">
             {[
               { title: 'Filmes e Séries', icon: Film, tab: 'movies_series' },
               { title: 'Livros', icon: BookOpen, tab: 'books' },
@@ -1486,54 +1582,91 @@ const App: React.FC = () => {
                   else if (tab === 'home' && title === 'Tendências') setToast('Abrindo tendências...');
                   else setActiveTab(tab as AppTab);
                 }}
-                className="h-full rounded-[1rem] bg-white border border-[#E6DED2] shadow-[0_4px_10px_rgba(0,0,0,0.06)] p-2 flex flex-col items-center justify-center gap-1.5"
+                className="min-h-[76px] sm:min-h-[88px] rounded-[1rem] bg-white border border-[#E6DED2] shadow-[0_4px_10px_rgba(0,0,0,0.06)] p-2 flex flex-col items-center justify-center gap-1.5 hover:border-amber-500/40 transition-colors"
               >
                 <span className="w-9 h-9 rounded-full bg-[#F4EFE6] flex items-center justify-center text-[#8A6A3A]">
                   <Icon size={17} strokeWidth={1.5} />
                 </span>
-                <span className="text-[0.62rem] leading-tight text-center serif text-[#4A3A2B]">{title}</span>
+                <span className="text-[0.68rem] sm:text-xs leading-tight text-center serif text-[#4A3A2B]">{title}</span>
               </button>
             ))}
           </div>
         </section>
 
-        <section className="basis-[21%] min-h-[148px] flex flex-col gap-1">
+        <section className="flex flex-col gap-2">
           <h3 className="text-[1.5rem] serif text-[#2E241B] leading-none">Sua Descoberta Hoje</h3>
-          <div className="grid grid-cols-3 gap-2.5 flex-1 min-h-0">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl">
             {discoveries.map((card) => (
               <button
                 key={card.id}
                 onClick={() => setToast(`Sugestão "${card.title}" aplicada.`)}
-                className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden shadow-sm text-left"
+                className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden shadow-sm text-left bg-[#1A130D]"
               >
-                <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-cover" />
+                <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-contain object-center" />
               </button>
             ))}
           </div>
         </section>
-
-        <div className="flex-1 min-h-[24px]" />
       </div>
     );
   };
 
-  const shouldLockScroll =
-    activeTab === 'home' ||
-    activeTab === 'store' ||
-    activeTab === 'settings' ||
-    (activeTab === 'movies_series' && !moviesResult) ||
-    (activeTab === 'books' && !booksResult) ||
-    (activeTab === 'movies_series' && !!moviesResult) ||
-    (activeTab === 'books' && !!booksResult) ||
-    activeTab === 'music';
+  useEffect(() => {
+    if (!isLoggedIn || !userId) return;
+    saveUserProgressToCloud(userId, {
+      recentMovies,
+      recentSeries,
+      recentBooks,
+      recentAuthors,
+      recentTracks,
+      recentArtists,
+    });
+  }, [isLoggedIn, userId, recentMovies, recentSeries, recentBooks, recentAuthors, recentTracks, recentArtists]);
 
   return (
-    <div className={`min-h-screen ${themeMode === 'dark' ? 'theme-dark bg-[#1d1915] text-[#F3EBDD]' : 'bg-[#EDE7DF] text-[#2B231C]'} p-2.5 flex items-start justify-center`}>
-      <div className="relative w-full max-w-[446px] rounded-[2rem] bg-gradient-to-b from-[#121212] to-[#060606] p-2 shadow-[0_22px_46px_rgba(0,0,0,0.45)] border border-white/10">
-      <div className={`relative overflow-x-hidden rounded-[1.6rem] ${themeMode === 'dark' ? 'bg-[#221d18]' : 'bg-[#EDE7DF]'} w-full h-[calc(100dvh-20px)] mobile-shell ${shouldLockScroll ? 'overflow-y-hidden' : 'overflow-y-auto'}`}>
+    <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark bg-[#221d18] text-[#F3EBDD]' : 'bg-[#EDE7DF] text-[#2B231C]'} flex flex-col`}>
+      <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[#DDD4C7] bg-[#F2ECE2]/95 backdrop-blur-md">
+        <div className="w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
+          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-2.5 text-left">
+            <img src="/logo.png" alt="Decifra" className="w-8 h-8 rounded-lg object-cover border border-amber-500/30" />
+            <span className="serif text-2xl font-bold tracking-tight text-[#2A2119]">DECIFRA</span>
+          </button>
+          <div className="flex items-center gap-1">
+            {[
+              { id: 'home' as AppTab, label: 'Home' },
+              { id: 'movies_series' as AppTab, label: 'Filmes e Séries' },
+              { id: 'books' as AppTab, label: 'Livros' },
+              { id: 'music' as AppTab, label: 'Músicas' },
+              { id: 'store' as AppTab, label: 'Loja' },
+              { id: 'settings' as AppTab, label: 'Config.' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+                  activeTab === item.id
+                    ? 'bg-[#2A2119] text-[#F6ECDD]'
+                    : 'text-[#5A4B3E] hover:bg-[#E7DED1]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => (isLoggedIn ? setShowAccountModal(true) : setShowLoginModal(true))}
+            className="px-3.5 py-1.5 rounded-full border border-[#D4C7B5] bg-white text-xs font-semibold text-[#3A2D1F] hover:border-amber-600 transition-colors"
+          >
+            {isLoggedIn ? (userPlan === 'premium' ? 'Premium' : 'Minha Conta') : 'Entrar'}
+          </button>
+        </div>
+      </header>
+
+      <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col mobile-shell">
         <main
-          className={`w-full px-4 ${shouldLockScroll ? 'pt-2 overflow-hidden' : 'pt-4'}`}
-          style={shouldLockScroll ? { height: `calc(100% - ${BOTTOM_NAV_HEIGHT}px)`, paddingBottom: '6px' } : { paddingBottom: `${BOTTOM_NAV_HEIGHT + 12}px` }}
+          className="w-full px-4 sm:px-6 pt-3 sm:pt-5 flex-1 pb-24 md:pb-10"
         >
           {(musicLoading || moviesLoading || booksLoading) && (
             <DecipheringOverlay 
@@ -1542,40 +1675,85 @@ const App: React.FC = () => {
               theme={themeMode} 
             />
           )}
-          {activeTab === 'home' && renderHome()}
-          {activeTab === 'music' && renderMusic()}
-          {activeTab === 'store' && renderStore()}
-          {activeTab === 'settings' && renderSettings()}
-          {activeTab === 'movies_series' && renderMovies()}
-          {activeTab === 'books' && renderBooks()}
+          <Suspense fallback={<div className="py-12 text-center text-sm opacity-70">Carregando...</div>}>
+            {activeTab === 'home' && renderHome()}
+            {activeTab === 'music' && renderMusic()}
+            {activeTab === 'store' && renderStore()}
+            {activeTab === 'settings' && renderSettings()}
+            {activeTab === 'movies_series' && renderMovies()}
+            {activeTab === 'books' && renderBooks()}
+          </Suspense>
         </main>
-        <BottomNav activeTab={activeTab} onChange={setActiveTab} />
       </div>
-      </div>
+      <BottomNav activeTab={activeTab} onChange={setActiveTab} />
 
-      {showLoginModal && (
-        <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
-          <div className="max-w-sm w-full rounded-2xl bg-white p-5 space-y-3">
-            <p className="text-2xl serif text-[#2A2119]">Entrar para continuar</p>
-            <p className="text-sm text-[#6A5E52]">Você precisa estar logado para assinar um plano.</p>
-            <div className="flex gap-2">
-              <button onClick={() => setShowLoginModal(false)} className="flex-1 py-2 border rounded-lg">Cancelar</button>
-              <button onClick={() => { setIsLoggedIn(true); localStorage.setItem('decifra_logged_in', 'true'); setShowLoginModal(false); setToast('Login realizado. Continue com a assinatura.'); }} className="flex-1 py-2 bg-amber-600 text-white rounded-lg">Entrar</button>
+      {showPaywallModal && (
+        <div className="fixed inset-0 z-[2000] bg-black/50 flex items-center justify-center p-4">
+          <div className="max-w-sm w-full rounded-2xl bg-white text-[#2A2119] p-5 space-y-3 shadow-2xl">
+            <p className="text-2xl serif">Limite diário atingido</p>
+            <p className="text-sm text-[#6A5E52]">
+              Você usou suas análises gratuitas de hoje. Desbloqueie análises ilimitadas e os 10 pensadores com o Decifra Premium.
+            </p>
+            <div className="flex gap-2 pt-1">
+              <button type="button" onClick={() => setShowPaywallModal(false)} className="flex-1 py-2 border rounded-xl text-sm">Depois</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPaywallModal(false);
+                  setActiveTab('store');
+                }}
+                className="flex-1 py-2 bg-amber-600 text-white rounded-xl text-sm font-semibold"
+              >
+                Ver Planos
+              </button>
             </div>
           </div>
         </div>
       )}
 
+      {showLoginModal && (
+        <LoginModal
+          onClose={() => setShowLoginModal(false)}
+          onSuccess={(email) => {
+            setShowLoginModal(false);
+            setToast(`Bem-vindo, ${email}!`);
+          }}
+        />
+      )}
+
       {showAccountModal && (
         <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-2xl bg-white p-5 space-y-3">
+          <div className="max-w-md w-full rounded-2xl bg-white text-[#2A2119] p-5 space-y-3">
             <p className="text-2xl serif text-[#2A2119]">Conta</p>
-            <p>Email: usuario@decifra.app</p>
+            <p>Email: {userEmail || 'Visitante (não autenticado)'}</p>
             <p>Plano: {userPlan.toUpperCase()}</p>
             <p>Status da assinatura: {userPlan === 'free' ? 'Inativo' : 'Ativo'}</p>
             <div className="flex gap-2">
               <button onClick={() => setShowAccountModal(false)} className="flex-1 py-2 border rounded-lg">Fechar</button>
-              <button onClick={() => { setIsLoggedIn(false); localStorage.setItem('decifra_logged_in', 'false'); setShowAccountModal(false); setToast('Logout realizado.'); }} className="flex-1 py-2 bg-zinc-800 text-white rounded-lg">Logout</button>
+              {isLoggedIn ? (
+                <button
+                  onClick={async () => {
+                    await logoutUser();
+                    setUserPlan('free');
+                    localStorage.setItem('cine_exegese_plan', 'free');
+                    setShowAccountModal(false);
+                    setToast('Logout realizado.');
+                  }}
+                  className="flex-1 py-2 bg-zinc-800 text-white rounded-lg"
+                >
+                  Logout
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setShowAccountModal(false);
+                    setShowLoginModal(true);
+                  }}
+                  className="flex-1 py-2 bg-amber-600 text-white rounded-lg"
+                >
+                  Entrar
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { MovieAnalysis } from "./types";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 export type AnalysisMode = 'direto' | 'reflexivo' | 'profundo';
@@ -22,7 +23,7 @@ export interface AnalysisContextOptions {
 }
 
 const MODEL_CANDIDATES = [
-  process.env.GEMINI_MODEL || "gemini-1.5-flash",
+  process.env.GEMINI_MODEL || "gemini-2.5-flash",
   "gemini-2.0-flash",
   "gemini-flash-latest",
 ];
@@ -39,7 +40,8 @@ const getModeInstruction = (mode: AnalysisMode) => {
   }
 };
 
-const SYSTEM_INSTRUCTION = (mode: AnalysisMode, type: ContentType, options?: AnalysisContextOptions) => `Você é um Erudito em Exegese e Hermenêutica \${options?.mediaCategory === 'books' ? 'Literária' : options?.mediaCategory === 'music' ? 'Musical' : 'Cinematográfica'}.
+const SYSTEM_INSTRUCTION = (mode: AnalysisMode, _type: ContentType, options?: AnalysisContextOptions) => `Você é um Erudito em Exegese e Hermenêutica ${options?.mediaCategory === 'books' ? 'Literária' : options?.mediaCategory === 'music' ? 'Musical' : 'Cinematográfica'}.
+${getModeInstruction(mode)}
 Seu objetivo é produzir um CONTEÚDO MAGISTRAL, nota 10/10 em profundidade e estética literária.
 Transforme cada análise em um mini-ensaio acadêmico-devocional de altíssimo nível.
 
@@ -258,12 +260,57 @@ const RESPONSE_SCHEMA = {
   required: ["info", "ratings", "characters", "whyWatch", "hiddenElements", "symbols", "characterConflicts", "exegesis", "lessons", "alternativeReadings", "spoilers", "deepEssay", "similarMovies", "realLifeStory", "synthesis", "perspectives"]
 };
 
+const DAILY_FREE_LIMIT = 3;
+
+const buildCacheKey = (movieName: string, type: string, mode: string) => {
+  const normalized = movieName
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+  return `${normalized}_${type}_${mode}`.slice(0, 120);
+};
+
 export const interpretMovie = onCall(
   { secrets: [geminiApiKey], timeoutSeconds: 540, region: "southamerica-east1", memory: "1GiB" },
   async (request): Promise<MovieAnalysis> => {
     const { movieName, mode = 'profundo', type = 'filme', options } = request.data;
     if (!movieName) {
       throw new HttpsError("invalid-argument", "movieName is required");
+    }
+
+    const db = getFirestore();
+    const uid = request.auth?.uid;
+    const todayKey = new Date().toISOString().slice(0, 10);
+
+    // 1. Verificar cota no servidor para usuários autenticados não-premium
+    if (uid) {
+      const userSnap = await db.doc(`users/${uid}`).get();
+      const userData = userSnap.data() as { plan?: string; usageDate?: string; usageDaily?: number } | undefined;
+      if (userData?.plan !== "premium") {
+        const currentCount = userData?.usageDate === todayKey ? (userData?.usageDaily ?? 0) : 0;
+        if (currentCount >= DAILY_FREE_LIMIT) {
+          throw new HttpsError(
+            "resource-exhausted",
+            "Limite diário gratuito atingido. Assine o Decifra Premium para continuar."
+          );
+        }
+      }
+    }
+
+    // 2. Verificar cache compartilhado no Firestore antes de chamar a IA
+    const cacheKey = buildCacheKey(String(movieName), String(type), String(mode));
+    try {
+      const cachedSnap = await db.doc(`analyses_cache/${cacheKey}`).get();
+      if (cachedSnap.exists) {
+        const cachedData = cachedSnap.data() as { analysis?: MovieAnalysis } | undefined;
+        if (cachedData?.analysis) {
+          return cachedData.analysis;
+        }
+      }
+    } catch (cacheReadErr) {
+      console.warn("Falha ao ler analyses_cache:", cacheReadErr);
     }
 
     try {
@@ -275,23 +322,26 @@ export const interpretMovie = onCall(
 
       for (const modelName of MODEL_CANDIDATES) {
         try {
-          const model = ai.getGenerativeModel({
+          const prompt = `Analise a obra: "${movieName}". Categoria: ${type}. Foco: ${options?.analysisType || 'Geral'}. Mode: ${mode}.`;
+          const result = await ai.models.generateContent({
             model: modelName,
-            generationConfig: {
+            contents: prompt,
+            config: {
               responseMimeType: "application/json",
               responseSchema: RESPONSE_SCHEMA,
+              systemInstruction: SYSTEM_INSTRUCTION(mode as AnalysisMode, type as ContentType, options),
             },
-            systemInstruction: SYSTEM_INSTRUCTION(mode as AnalysisMode, type as ContentType, options),
           });
 
-          const prompt = \`Analise a obra: "\${movieName}". Categoria: \${type}. Foco: \${options?.analysisType || 'Geral'}. Mode: \${mode}.\`;
-          const result = await model.generateContent(prompt);
-          const text = result.response.text();
+          const text = result.text;
+          if (!text) {
+            throw new Error(`Resposta vazia do modelo ${modelName}`);
+          }
           response = JSON.parse(text);
           break;
         } catch (err) {
           lastError = err;
-          console.error(\`Erro com o modelo \${modelName}:\`, err);
+          console.error(`Erro com o modelo ${modelName}:`, err);
         }
       }
 
@@ -300,6 +350,29 @@ export const interpretMovie = onCall(
       }
 
       console.timeEnd("GeminiAnalysis");
+
+      // 3. Salvar no cache compartilhado e atualizar cota do usuário
+      await Promise.allSettled([
+        db.doc(`analyses_cache/${cacheKey}`).set({
+          movieName: String(movieName),
+          type: String(type),
+          mode: String(mode),
+          analysis: response,
+          updatedAt: Timestamp.now(),
+        }),
+        ...(uid
+          ? [
+              db.runTransaction(async (tx) => {
+                const ref = db.doc(`users/${uid}`);
+                const snap = await tx.get(ref);
+                const data = snap.data() as { usageDate?: string; usageDaily?: number } | undefined;
+                const nextCount = data?.usageDate === todayKey ? (data?.usageDaily ?? 0) + 1 : 1;
+                tx.set(ref, { usageDate: todayKey, usageDaily: nextCount }, { merge: true });
+              }),
+            ]
+          : []),
+      ]);
+
       return response as MovieAnalysis;
     } catch (error) {
       console.error("Erro no processamento Gemini:", error);
@@ -307,23 +380,3 @@ export const interpretMovie = onCall(
     }
   }
 );
-
-export const tmdbSearch = onCall({ region: "southamerica-east1" }, async (request) => {
-  return { results: [] };
-});
-
-export const omdbSearch = onCall({ region: "southamerica-east1" }, async (request) => {
-  return { results: [] };
-});
-
-export const createCheckout = onCall({ region: "southamerica-east1" }, async (request) => {
-  return { id: "mock-checkout-id" };
-});
-
-export const webhookMercadoPago = onCall({ region: "southamerica-east1" }, async (request) => {
-  return { success: true };
-});
-
-export const verifyPlan = onCall({ region: "southamerica-east1" }, async (request) => {
-  return { plan: "free" };
-});

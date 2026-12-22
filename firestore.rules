@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Perfis de usuário: leitura apenas do próprio usuário;
+    // escrita bloqueada nos campos sensíveis de plano e cota (gerenciados pelo Admin SDK / Cloud Functions)
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource == null ? {} : resource.data)
+            .affectedKeys()
+            .hasAny(['plan', 'planActivatedAt', 'usageDate', 'usageDaily']);
+
+      // Histórico e favoritos do próprio usuário
+      match /history/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      match /favorites/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Pagamentos: somente leitura pelo dono; escrita apenas via webhook/Admin SDK
+      match /payments/{paymentId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
+    // Cache compartilhado de análises: somente Cloud Functions (Admin SDK) escrevem
+    match /analyses_cache/{cacheId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Bloqueia qualquer outra coleção por padrão
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

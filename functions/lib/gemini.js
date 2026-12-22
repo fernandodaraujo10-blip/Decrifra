@@ -4,9 +4,10 @@ exports.interpretMovie = void 0;
 const genai_1 = require("@google/genai");
 const https_1 = require("firebase-functions/v2/https");
 const params_1 = require("firebase-functions/params");
+const firestore_1 = require("firebase-admin/firestore");
 const geminiApiKey = (0, params_1.defineSecret)("GEMINI_API_KEY");
 const MODEL_CANDIDATES = [
-    process.env.GEMINI_MODEL || "gemini-1.5-flash",
+    process.env.GEMINI_MODEL || "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-flash-latest",
 ];
@@ -21,21 +22,37 @@ const getModeInstruction = (mode) => {
             return "ESTILO: Profundo. Use um vocabulário acadêmico, análise exegética densa, ensaios longos e conexões filosóficas complexas.";
     }
 };
-const SYSTEM_INSTRUCTION = (mode, type, options) => `Analista sênior de exegese ${options?.mediaCategory === 'books' ? 'literária' : options?.mediaCategory === 'music' ? 'musical' : 'cinematográfica'}. Gere um JSON (pt-BR).
+const SYSTEM_INSTRUCTION = (mode, _type, options) => `Você é um Erudito em Exegese e Hermenêutica ${options?.mediaCategory === 'books' ? 'Literária' : options?.mediaCategory === 'music' ? 'Musical' : 'Cinematográfica'}.
 ${getModeInstruction(mode)}
-Camada 9 (Síntese): Obra sustenta X, revelando Y. 3 argumentos.
-Camada 10 (Visões): 10 pensadores (Paulo, Salomão, Dostoiévski, Freud, Maquiavel, Sócrates, Jung, Nietzsche, Sartre, Frankl). Nome, Eixo e Comentário.
-Regras: Sem spoilers (1-5), arquétipos em personagens, conexões reais. Seja EXTREMAMENTE conciso em cada campo do JSON para reduzir a latência de geração, sem perder a profundidade analítica.
-Contexto do pedido:
-- categoria: ${options?.mediaCategory || "movies_series"}
-- tipo de mídia: ${options?.mediaType || type}
-- tipo de busca (livros): ${options?.searchType || "não informado"}
-- profundidade (livros): ${options?.depthMode || "não informado"}
-- modo spoiler: ${options?.spoilerMode ? "com spoiler liberado" : "sem spoiler (evitar revelações diretas do final em camadas iniciais)"}
-- tipo de análise solicitado: ${options?.analysisType || "não informado"}
-- foco rápido: ${options?.focusChip || "nenhum"}
-- plano do usuário: ${options?.userPlan || "não informado"}
-- id do usuário: ${options?.userId || "não informado"}.`;
+Seu objetivo é produzir um CONTEÚDO MAGISTRAL, nota 10/10 em profundidade e estética literária.
+Transforme cada análise em um mini-ensaio acadêmico-devocional de altíssimo nível.
+
+TONALIDADE E ESTILO:
+- Tom: Erudito, solene, mas com clareza moderna e inspiradora.
+- Vocabulário: Rico, preciso e sofisticado.
+- PROIBIDO: Respostas curtas, listas simples ou linguagem genérica.
+- REGRA DE OURO: Se a resposta for superficial, você falhou. Cada campo deve transbordar substância.
+
+ESTRUTURA DA CAMADA 10 (VISÕES - 10 PENSADORES):
+Para cada pensador:
+- **Voz do Pensador (Obrigatório)**: Escreva SEMPRE na **primeira pessoa do singular ("Eu")**. O pensador deve falar diretamente ao usuário.
+- name: Nome completo do pensador.
+- subtitle: O conceito central da análise (ex: "A ONTOLOGIA DO DESEJO").
+- intro: 4 a 6 linhas densas situando a obra na minha filosofia (Em 1ª pessoa).
+- interpretation: Minha exegese profunda e detalhada (5 a 8 linhas densas, Em 1ª pessoa).
+- meaning: O impacto simbólico e metafísico que eu identifico (4 a 6 linhas, Em 1ª pessoa).
+- application: Minha transposição prática e existencial para sua vida (4 a 6 linhas, Em 1ª pessoa).
+- impactPhrase: Um **VERSÍCULO BÍBLICO** (se for Paulo ou Salomão) ou uma **CITAÇÃO ERUDITA** (para os outros) que eu escolheria para sintetizar minha visão sobre esta obra específica.
+- source: Minha obra de referência ou o versículo citado.
+
+REGRA DE PREENCHIMENTO: O conteúdo deve ser extenso, erudito e preencher completamente o card de resposta. Evite lacunas.
+
+ESPECIFICAÇÕES POR CATEGORIA:
+- SE FOR FILME/SÉRIE: Foque em simbolismos visuais, arquetípicos, montagem e o subtexto das cenas.
+- SE FOR LIVRO: Foque na construção narrativa, na visão de mundo do autor, nos tropos literários e na riqueza do texto.
+- SE FOR MÚSICA: Foque na poética lírica, na ressonância emocional, no impacto cultural e na "alma" por trás da composição.
+
+Saída: JSON rigoroso (pt-BR). Sem spoilers (1-5).`;
 const RESPONSE_SCHEMA = {
     type: genai_1.Type.OBJECT,
     properties: {
@@ -78,7 +95,10 @@ const RESPONSE_SCHEMA = {
             }
         },
         whyWatch: { type: genai_1.Type.STRING },
-        hiddenElements: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
+        hiddenElements: {
+            type: genai_1.Type.ARRAY,
+            items: { type: genai_1.Type.STRING }
+        },
         symbols: {
             type: genai_1.Type.ARRAY,
             items: {
@@ -110,7 +130,10 @@ const RESPONSE_SCHEMA = {
             type: genai_1.Type.OBJECT,
             properties: {
                 authorIntention: { type: genai_1.Type.STRING },
-                nuances: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
+                nuances: {
+                    type: genai_1.Type.ARRAY,
+                    items: { type: genai_1.Type.STRING }
+                },
                 centralThesis: { type: genai_1.Type.STRING },
             },
             required: ["authorIntention", "nuances", "centralThesis"]
@@ -118,9 +141,18 @@ const RESPONSE_SCHEMA = {
         lessons: {
             type: genai_1.Type.OBJECT,
             properties: {
-                human: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
-                existential: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
-                reflectionQuestions: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
+                human: {
+                    type: genai_1.Type.ARRAY,
+                    items: { type: genai_1.Type.STRING }
+                },
+                existential: {
+                    type: genai_1.Type.ARRAY,
+                    items: { type: genai_1.Type.STRING }
+                },
+                reflectionQuestions: {
+                    type: genai_1.Type.ARRAY,
+                    items: { type: genai_1.Type.STRING }
+                },
             },
             required: ["human", "existential", "reflectionQuestions"]
         },
@@ -136,7 +168,10 @@ const RESPONSE_SCHEMA = {
         spoilers: {
             type: genai_1.Type.OBJECT,
             properties: {
-                keyScenes: { type: genai_1.Type.ARRAY, items: { type: genai_1.Type.STRING } },
+                keyScenes: {
+                    type: genai_1.Type.ARRAY,
+                    items: { type: genai_1.Type.STRING }
+                },
                 twists: { type: genai_1.Type.STRING },
                 finalExplained: { type: genai_1.Type.STRING },
                 postEndingSymbols: { type: genai_1.Type.STRING },
@@ -191,19 +226,62 @@ const RESPONSE_SCHEMA = {
                 type: genai_1.Type.OBJECT,
                 properties: {
                     name: { type: genai_1.Type.STRING },
-                    axis: { type: genai_1.Type.STRING },
-                    commentary: { type: genai_1.Type.STRING },
+                    subtitle: { type: genai_1.Type.STRING },
+                    intro: { type: genai_1.Type.STRING },
+                    interpretation: { type: genai_1.Type.STRING },
+                    meaning: { type: genai_1.Type.STRING },
+                    application: { type: genai_1.Type.STRING },
+                    impactPhrase: { type: genai_1.Type.STRING },
+                    source: { type: genai_1.Type.STRING },
                 },
-                required: ["name", "axis", "commentary"]
+                required: ["name", "subtitle", "intro", "interpretation", "meaning", "application", "impactPhrase", "source"]
             }
         }
     },
     required: ["info", "ratings", "characters", "whyWatch", "hiddenElements", "symbols", "characterConflicts", "exegesis", "lessons", "alternativeReadings", "spoilers", "deepEssay", "similarMovies", "realLifeStory", "synthesis", "perspectives"]
 };
+const DAILY_FREE_LIMIT = 3;
+const buildCacheKey = (movieName, type, mode) => {
+    const normalized = movieName
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+    return `${normalized}_${type}_${mode}`.slice(0, 120);
+};
 exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutSeconds: 540, region: "southamerica-east1", memory: "1GiB" }, async (request) => {
     const { movieName, mode = 'profundo', type = 'filme', options } = request.data;
     if (!movieName) {
         throw new https_1.HttpsError("invalid-argument", "movieName is required");
+    }
+    const db = (0, firestore_1.getFirestore)();
+    const uid = request.auth?.uid;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    // 1. Verificar cota no servidor para usuários autenticados não-premium
+    if (uid) {
+        const userSnap = await db.doc(`users/${uid}`).get();
+        const userData = userSnap.data();
+        if (userData?.plan !== "premium") {
+            const currentCount = userData?.usageDate === todayKey ? (userData?.usageDaily ?? 0) : 0;
+            if (currentCount >= DAILY_FREE_LIMIT) {
+                throw new https_1.HttpsError("resource-exhausted", "Limite diário gratuito atingido. Assine o Decifra Premium para continuar.");
+            }
+        }
+    }
+    // 2. Verificar cache compartilhado no Firestore antes de chamar a IA
+    const cacheKey = buildCacheKey(String(movieName), String(type), String(mode));
+    try {
+        const cachedSnap = await db.doc(`analyses_cache/${cacheKey}`).get();
+        if (cachedSnap.exists) {
+            const cachedData = cachedSnap.data();
+            if (cachedData?.analysis) {
+                return cachedData.analysis;
+            }
+        }
+    }
+    catch (cacheReadErr) {
+        console.warn("Falha ao ler analyses_cache:", cacheReadErr);
     }
     try {
         const apiKey = geminiApiKey.value();
@@ -213,34 +291,58 @@ exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutS
         let lastError = null;
         for (const modelName of MODEL_CANDIDATES) {
             try {
-                response = await ai.models.generateContent({
+                const prompt = `Analise a obra: "${movieName}". Categoria: ${type}. Foco: ${options?.analysisType || 'Geral'}. Mode: ${mode}.`;
+                const result = await ai.models.generateContent({
                     model: modelName,
-                    contents: `Análise exegética ${mode}: "${movieName}" (${type}). Contexto extra: ${JSON.stringify(options || {})}`,
+                    contents: prompt,
                     config: {
-                        systemInstruction: SYSTEM_INSTRUCTION(mode, type, options),
                         responseMimeType: "application/json",
                         responseSchema: RESPONSE_SCHEMA,
-                    }
+                        systemInstruction: SYSTEM_INSTRUCTION(mode, type, options),
+                    },
                 });
+                const text = result.text;
+                if (!text) {
+                    throw new Error(`Resposta vazia do modelo ${modelName}`);
+                }
+                response = JSON.parse(text);
                 break;
             }
-            catch (error) {
-                lastError = error;
-                console.warn(`Falha ao usar modelo ${modelName}. Tentando próximo fallback...`);
+            catch (err) {
+                lastError = err;
+                console.error(`Erro com o modelo ${modelName}:`, err);
             }
         }
         if (!response) {
-            throw lastError instanceof Error ? lastError : new Error("Falha ao gerar conteúdo com todos os modelos configurados.");
+            throw lastError;
         }
         console.timeEnd("GeminiAnalysis");
-        if (!response.text) {
-            throw new Error("Resposta vazia da IA");
-        }
-        return JSON.parse(response.text);
+        // 3. Salvar no cache compartilhado e atualizar cota do usuário
+        await Promise.allSettled([
+            db.doc(`analyses_cache/${cacheKey}`).set({
+                movieName: String(movieName),
+                type: String(type),
+                mode: String(mode),
+                analysis: response,
+                updatedAt: firestore_1.Timestamp.now(),
+            }),
+            ...(uid
+                ? [
+                    db.runTransaction(async (tx) => {
+                        const ref = db.doc(`users/${uid}`);
+                        const snap = await tx.get(ref);
+                        const data = snap.data();
+                        const nextCount = data?.usageDate === todayKey ? (data?.usageDaily ?? 0) + 1 : 1;
+                        tx.set(ref, { usageDate: todayKey, usageDaily: nextCount }, { merge: true });
+                    }),
+                ]
+                : []),
+        ]);
+        return response;
     }
     catch (error) {
-        console.error("DETALHES DO ERRO GEMINI:", error);
-        throw new https_1.HttpsError("internal", error.message);
+        console.error("Erro no processamento Gemini:", error);
+        throw new https_1.HttpsError("internal", "Erro ao processar análise exegética.");
     }
 });
 //# sourceMappingURL=gemini.js.map

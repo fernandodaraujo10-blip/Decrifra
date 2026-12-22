@@ -26,3 +26,42 @@ export function normalizeOMDb(item: any): UnifiedSearchResult {
         rating: item.imdbRating
     };
 }
+
+export function normalizeGoogleBook(item: any): UnifiedSearchResult {
+    const info = item.volumeInfo || {};
+    const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+    return {
+        id: `gbooks-${item.id}`,
+        source: 'google_books',
+        title: info.title || 'Livro sem título',
+        year: (info.publishedDate || '').split('-')[0],
+        type: 'book',
+        poster: thumb ? thumb.replace('http://', 'https://') : null,
+        authorOrArtist: Array.isArray(info.authors) ? info.authors.join(', ') : undefined,
+        rating: typeof info.averageRating === 'number' ? info.averageRating.toFixed(1) : undefined,
+    };
+}
+
+export function normalizeOpenLibrary(item: any): UnifiedSearchResult {
+    return {
+        id: `openlib-${item.key || item.cover_edition_key || item.title}`,
+        source: 'open_library',
+        title: item.title || 'Livro sem título',
+        year: item.first_publish_year ? String(item.first_publish_year) : '',
+        type: 'book',
+        poster: item.cover_i ? `https://covers.openlibrary.org/b/id/${item.cover_i}-M.jpg` : null,
+        authorOrArtist: Array.isArray(item.author_name) ? item.author_name.slice(0, 2).join(', ') : undefined,
+    };
+}
+
+export function normalizeItunesTrack(item: any): UnifiedSearchResult {
+    return {
+        id: `itunes-${item.trackId || item.collectionId}`,
+        source: 'itunes',
+        title: item.trackName || item.collectionName || 'Faixa desconhecida',
+        year: (item.releaseDate || '').split('-')[0],
+        type: 'music',
+        poster: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '300x300bb') : null,
+        authorOrArtist: item.artistName || undefined,
+    };
+}

@@ -1,0 +1,66 @@
+import {
+  GoogleAuthProvider,
+  User,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
+import { auth, functions } from '../firebase';
+
+export type FrontendPlanId = 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+
+const PLAN_MAP: Record<FrontendPlanId, 'mensal' | 'trimestral' | 'semestral' | 'anual'> = {
+  monthly: 'mensal',
+  quarterly: 'trimestral',
+  semiannual: 'semestral',
+  annual: 'anual',
+};
+
+export function subscribeToAuthState(callback: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function loginWithGoogle(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  const credential = await signInWithPopup(auth, provider);
+  return credential.user;
+}
+
+export async function loginWithEmail(email: string, password: string): Promise<User> {
+  const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return credential.user;
+}
+
+export async function registerWithEmail(email: string, password: string): Promise<User> {
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  return credential.user;
+}
+
+export async function logoutUser(): Promise<void> {
+  await signOut(auth);
+}
+
+export async function startMercadoPagoCheckout(planId: FrontendPlanId): Promise<{
+  initPoint?: string;
+  sandboxInitPoint?: string;
+  preferenceId?: string;
+}> {
+  const call = httpsCallable(functions, 'createCheckout');
+  const res = await call({ planId: PLAN_MAP[planId] });
+  return res.data as {
+    initPoint?: string;
+    sandboxInitPoint?: string;
+    preferenceId?: string;
+  };
+}
+
+export async function checkUserPlan(): Promise<'free' | 'premium'> {
+  if (!auth.currentUser) return 'free';
+  const call = httpsCallable(functions, 'verifyPlan');
+  const res = await call({});
+  const data = res.data as { plan?: string };
+  return data?.plan === 'premium' ? 'premium' : 'free';
+}

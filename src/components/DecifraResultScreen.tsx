@@ -7,6 +7,7 @@ import {
   Heart,
   Landmark,
   Search,
+  Share2,
   Sparkles,
   Star,
   Target,
@@ -46,10 +47,34 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
   const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
   const [selectedThinkerIndex, setSelectedThinkerIndex] = useState<number | null>(null);
   
-  const [dynamicImage, setDynamicImage] = useState<string | null>(null);
-  const [imageLoading, setImageLoading] = useState<boolean>(true);
+  const [dynamicImage, setDynamicImage] = useState<string | null>(
+    artistImage && artistImage.startsWith('http') ? artistImage : null
+  );
+  const [imageLoading, setImageLoading] = useState<boolean>(!(artistImage && artistImage.startsWith('http')));
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  const handleShareAnalysis = async () => {
+    const firstQuote = result.perspectives?.[0]?.impactPhrase || result.synthesis?.centralThesis || '';
+    const shareText = `Decifra — ${title}\n\n"${firstQuote}"\n\nDescubra as camadas ocultas em: ${window.location.origin}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Decifra: ${title}`, text: shareText, url: window.location.origin });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareText);
+        setShareFeedback('Copiado!');
+        setTimeout(() => setShareFeedback(null), 2200);
+      }
+    } catch {
+      // Usuário cancelou o compartilhamento
+    }
+  };
 
   useEffect(() => {
+    if (artistImage && artistImage.startsWith('http')) {
+      setDynamicImage(artistImage);
+      setImageLoading(false);
+      return;
+    }
     let isMounted = true;
     setImageLoading(true);
 
@@ -168,17 +193,28 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
     <div className="h-full overflow-hidden">
       <div className="h-full flex flex-col gap-3">
         <div className="flex-none space-y-3">
-          {/* Topo com Título e Nova Busca */}
+          {/* Topo com Título, Compartilhar e Nova Busca */}
           <div className="flex items-center justify-between gap-2 pt-1">
-            <h2 className="serif text-[2.1rem] leading-none text-[#1F1A17]">{title}</h2>
-            <button
-              type="button"
-              onClick={onNewSearch}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4D4C1] bg-[#FFFDF8] px-3 text-[0.8rem] font-semibold text-[#3A2D1F] shadow-sm"
-            >
-              <Search size={14} strokeWidth={1.9} />
-              Nova busca
-            </button>
+            <h2 className="serif text-[2.1rem] leading-none text-[#1F1A17] truncate">{title}</h2>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleShareAnalysis}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4D4C1] bg-[#FFFDF8] px-3 text-[0.78rem] font-semibold text-[#8D621F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
+                aria-label="Compartilhar análise"
+              >
+                <Share2 size={13} strokeWidth={1.9} />
+                {shareFeedback || 'Compartilhar'}
+              </button>
+              <button
+                type="button"
+                onClick={onNewSearch}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4D4C1] bg-[#FFFDF8] px-3 text-[0.8rem] font-semibold text-[#3A2D1F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
+              >
+                <Search size={14} strokeWidth={1.9} />
+                Nova busca
+              </button>
+            </div>
           </div>
 
           {/* Nova Seção Dinâmica: Card + Foto (Alturas reduzidas para liberar espaço) */}

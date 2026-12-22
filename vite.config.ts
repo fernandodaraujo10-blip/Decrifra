@@ -14,6 +14,18 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
-      }
+      },
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              'react-vendor': ['react', 'react-dom'],
+              'firebase-core': ['firebase/app', 'firebase/auth', 'firebase/functions', 'firebase/analytics'],
+              'firebase-db': ['firebase/firestore'],
+              icons: ['lucide-react'],
+            },
+          },
+        },
+      },
     };
 });

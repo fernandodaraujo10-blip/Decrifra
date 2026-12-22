@@ -3,6 +3,7 @@ export interface MovieInfo {
   originalTitle: string;
   year: number;
   director: string;
+  author?: string;
   genre: string;
   duration: string;
   country: string;
@@ -95,6 +96,8 @@ export interface ThinkerPerspective {
   application: string;
   impactPhrase: string;
   source: string;
+  commentary?: string;
+  quote?: string;
 }
 
 export interface MovieAnalysis {
