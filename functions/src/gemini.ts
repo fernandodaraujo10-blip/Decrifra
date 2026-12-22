@@ -51,7 +51,19 @@ TONALIDADE E ESTILO:
 - PROIBIDO: Respostas curtas, listas simples ou linguagem genérica.
 - REGRA DE OURO: Se a resposta for superficial, você falhou. Cada campo deve transbordar substância.
 
-ESTRUTURA DA CAMADA 10 (VISÕES - 10 PENSADORES):
+ESTRUTURA DA CAMADA 10 (VISÕES - 10 PENSADORES OBRIGATÓRIOS):
+Retorne EXATAMENTE estes 10 pensadores (nesta ordem):
+1. Paulo de Tarso
+2. Salomão
+3. Fiódor Dostoiévski
+4. Sigmund Freud
+5. Nicolau Maquiavel
+6. Sócrates
+7. Carl Gustav Jung
+8. Friedrich Nietzsche
+9. Jean-Paul Sartre
+10. Viktor Frankl
+
 Para cada pensador:
 - **Voz do Pensador (Obrigatório)**: Escreva SEMPRE na **primeira pessoa do singular ("Eu")**. O pensador deve falar diretamente ao usuário.
 - name: Nome completo do pensador.

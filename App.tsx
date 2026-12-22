@@ -711,7 +711,7 @@ const SupportCard: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </button>
 );
 
-const BottomNav: React.FC<{ activeTab: AppTab; onChange: (tab: AppTab) => void }> = ({ activeTab, onChange }) => {
+const BottomNav: React.FC<{ activeTab: AppTab; onChange: (tab: AppTab) => void; forceMobile?: boolean }> = ({ activeTab, onChange, forceMobile = false }) => {
   const items: { id: AppTab; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> }[] = [
     { id: 'home', label: 'HOME', icon: House },
     { id: 'movies_series', label: 'FILMES E SÉRIES', icon: Film },
@@ -721,7 +721,7 @@ const BottomNav: React.FC<{ activeTab: AppTab; onChange: (tab: AppTab) => void }
     { id: 'settings', label: 'CONFIG.', icon: Settings },
   ];
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-[1000] border-t bg-[#F2ECE2] border-[#DDD4C7] rounded-t-[1.2rem]" style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav className={`${forceMobile ? 'fixed left-1/2 -translate-x-1/2 w-full max-w-[390px]' : 'md:hidden fixed left-0 right-0'} bottom-0 z-[1000] border-t bg-[#F2ECE2] border-[#DDD4C7] rounded-t-[1.2rem]`} style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="max-w-5xl mx-auto w-full h-full flex justify-around items-center">
         {items.map((item) => {
           const Icon = item.icon;
@@ -1575,7 +1575,7 @@ const App: React.FC = () => {
 
     return (
       <div className="flex flex-col gap-4 sm:gap-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-stretch">
+        <div className={`grid grid-cols-1 ${forceMobileView ? '' : 'md:grid-cols-2'} gap-3 sm:gap-4 items-stretch`}>
           <div className="min-h-[155px] md:min-h-[190px]">
             <HomeHeroBanner onOpenSettings={() => setActiveTab('settings')} />
           </div>
@@ -1591,7 +1591,7 @@ const App: React.FC = () => {
 
         <section className="flex flex-col gap-2">
           <h3 className="text-[1.5rem] serif text-[#2E241B] leading-none">Acesso Rápido</h3>
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3">
+          <div className={`grid grid-cols-3 ${forceMobileView ? '' : 'md:grid-cols-6'} gap-2.5 sm:gap-3`}>
             {[
               { title: 'Filmes e Séries', icon: Film, tab: 'movies_series' },
               { title: 'Livros', icon: BookOpen, tab: 'books' },
@@ -1648,8 +1648,14 @@ const App: React.FC = () => {
     });
   }, [isLoggedIn, userId, recentMovies, recentSeries, recentBooks, recentAuthors, recentTracks, recentArtists]);
 
+  const forceMobileView = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'mobile',
+    []
+  );
+
   return (
     <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark bg-[#221d18] text-[#F3EBDD]' : 'bg-[#EDE7DF] text-[#2B231C]'} flex flex-col`}>
+      {!forceMobileView && (
       <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[#DDD4C7] bg-[#F2ECE2]/95 backdrop-blur-md">
         <div className="w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-2.5 text-left">
@@ -1688,10 +1694,11 @@ const App: React.FC = () => {
           </button>
         </div>
       </header>
+      )}
 
-      <div className="w-full max-w-5xl mx-auto flex-1 flex flex-col mobile-shell">
+      <div className={`w-full ${forceMobileView ? 'max-w-[390px] shadow-2xl border-x border-[#DED7CB]' : 'max-w-5xl'} mx-auto flex-1 flex flex-col mobile-shell`}>
         <main
-          className="w-full px-4 sm:px-6 pt-3 sm:pt-5 flex-1 pb-24 md:pb-10"
+          className={`w-full px-4 ${forceMobileView ? 'pt-3 pb-24' : 'sm:px-6 pt-3 sm:pt-5 pb-24 md:pb-10'} flex-1`}
         >
           {(musicLoading || moviesLoading || booksLoading) && (
             <DecipheringOverlay 
@@ -1710,7 +1717,7 @@ const App: React.FC = () => {
           </Suspense>
         </main>
       </div>
-      <BottomNav activeTab={activeTab} onChange={setActiveTab} />
+      <BottomNav activeTab={activeTab} onChange={setActiveTab} forceMobile={forceMobileView} />
 
       {showPaywallModal && (
         <div className="fixed inset-0 z-[2000] bg-black/50 flex items-center justify-center p-4">
