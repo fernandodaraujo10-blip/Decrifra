@@ -1,0 +1,1044 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, ArrowLeft, Printer } from 'lucide-react';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../firebase';
+import { MovieAnalysis } from '../../types';
+import { fetchGalleryImages, GalleryImagesResult } from '../core/image-search';
+
+interface DecifraFullDashboardProps {
+  result: MovieAnalysis;
+  title: string;
+  imageUrl: string;
+  mediaType?: 'movie' | 'book' | 'music';
+  onBack: () => void;
+}
+
+const clean = (value?: string | null, fallback = ''): string => {
+  const normalized = (value || '').trim();
+  return normalized || fallback;
+};
+
+const formatScore = (score: number): string => {
+  if (!Number.isFinite(score)) return '—';
+  return score.toFixed(1).replace('.', ',');
+};
+
+const splitHeadline = (rawTitle: string): { main: string; accent: string } => {
+  const words = rawTitle.trim().split(/\s+/);
+  if (words.length <= 1) return { main: rawTitle, accent: '' };
+  const accent = words.pop() || '';
+  return { main: words.join(' '), accent };
+};
+
+export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
+  result,
+  title,
+  imageUrl,
+  mediaType = 'movie',
+  onBack,
+}) => {
+  const storageKey = useMemo(
+    () => `decifra_dashboard_notes_${mediaType}_${title.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}`,
+    [mediaType, title]
+  );
+
+  const [personalNote, setPersonalNote] = useState<string>('');
+  const [personalScore, setPersonalScore] = useState<string>('');
+  const [activeNavId, setActiveNavId] = useState<string>('dash-visao-geral');
+  const [omdbData, setOmdbData] = useState<{
+    imdbScore?: string;
+    imdbVotes?: string;
+    rottenTomatoes?: string;
+    metacritic?: string;
+    rated?: string;
+    released?: string;
+    boxOffice?: string;
+    awards?: string;
+  } | null>(null);
+  const [tmdbMeta, setTmdbMeta] = useState<{
+    voteAverage?: string;
+    voteCount?: string;
+    releaseDate?: string;
+  } | null>(null);
+  const [gallery, setGallery] = useState<GalleryImagesResult>(() => ({
+    poster: imageUrl || '',
+    backdrop: imageUrl || '',
+    stills: [],
+  }));
+
+  useEffect(() => {
+    let active = true;
+    const creator = clean(result.info?.director || result.info?.author);
+    fetchGalleryImages(title, mediaType, imageUrl, creator, result.realLifeStory?.title)
+      .then((res) => {
+        if (active && (res.poster || res.backdrop || res.stills.length > 0)) {
+          setGallery(res);
+        }
+      })
+      .catch(() => {
+        // Mantém imagem principal como fallback
+      });
+
+    if (mediaType === 'movie' && title) {
+      const tmdbCall = httpsCallable(functions, 'tmdbSearch');
+      tmdbCall({ query: clean(result.info?.originalTitle, title) })
+        .then((res) => {
+          if (!active) return;
+          const first = ((res.data as any)?.results || []).find(
+            (item: any) => item && (item.poster_path || item.vote_average)
+          );
+          if (first) {
+            const avg = Number(first.vote_average);
+            const count = Number(first.vote_count);
+            const rawDate = String(first.release_date || first.first_air_date || '');
+            const formattedDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+              ? rawDate.split('-').reverse().join('/')
+              : undefined;
+            setTmdbMeta({
+              voteAverage: Number.isFinite(avg) && avg > 0 ? `${avg.toFixed(1).replace('.', ',')}/10` : undefined,
+              voteCount: Number.isFinite(count) && count > 0 ? `${count.toLocaleString('pt-BR')} votos` : undefined,
+              releaseDate: formattedDate,
+            });
+          }
+        })
+        .catch(() => {
+          // TMDB opcional
+        });
+
+      const omdbCall = httpsCallable(functions, 'omdbSearch');
+      omdbCall({ exactTitle: clean(result.info?.originalTitle, title) })
+        .then((res) => {
+          if (!active) return;
+          const d = res.data as any;
+          if (d && d.Response === 'True') {
+            const rt = (d.Ratings || []).find((r: any) => r.Source === 'Rotten Tomatoes')?.Value;
+            const mc = (d.Ratings || []).find((r: any) => r.Source === 'Metacritic')?.Value;
+            setOmdbData({
+              imdbScore: d.imdbRating && d.imdbRating !== 'N/A' ? `${String(d.imdbRating).replace('.', ',')}/10` : undefined,
+              imdbVotes: d.imdbVotes && d.imdbVotes !== 'N/A' ? d.imdbVotes : undefined,
+              rottenTomatoes: rt || undefined,
+              metacritic: mc || undefined,
+              rated: d.Rated && d.Rated !== 'N/A' ? d.Rated : undefined,
+              released: d.Released && d.Released !== 'N/A' ? d.Released : undefined,
+              boxOffice: d.BoxOffice && d.BoxOffice !== 'N/A' ? d.BoxOffice : undefined,
+              awards: d.Awards && d.Awards !== 'N/A' ? d.Awards : undefined,
+            });
+          }
+        })
+        .catch(() => {
+          // OMDb opcional; fallback para dados da IA
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [title, mediaType, imageUrl, result.info?.director, result.info?.author, result.info?.originalTitle, result.realLifeStory?.title]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { note?: string; score?: string };
+        setPersonalNote(parsed.note || '');
+        setPersonalScore(parsed.score || '');
+      } else {
+        setPersonalNote('');
+        setPersonalScore('');
+      }
+    } catch {
+      // Ignora erro de localStorage
+    }
+  }, [storageKey]);
+
+  const persistNotes = (nextNote: string, nextScore: string) => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ note: nextNote, score: nextScore }));
+    } catch {
+      // Ignora erro de quota
+    }
+  };
+
+  const labels = useMemo(() => {
+    if (mediaType === 'music') {
+      return {
+        creatorLabel: 'Artista / Banda',
+        durationLabel: 'Duração / Formato',
+        whereLabel: 'Onde ouvir',
+        numbersTitle: 'Os números da música',
+        storyEyebrow: 'CAMADAS & NARRATIVA',
+        storyTitle: 'A música, verso a verso',
+        storyNav: 'Camadas',
+        alertTitle: 'Aviso de análise profunda:',
+        alertBody: 'esta página destrincha simbolismos, referências ocultas e a tese central da faixa.',
+        posterCaption: 'a capa já é o resumo: atmosfera e conceito visual',
+        castEyebrow: 'VOZES & ARQUÉTIPOS',
+        castTitle: 'Eu lírico e símbolos',
+        castLeftTitle: 'Figuras & Personagens',
+        castRightTitle: 'Conflitos & Tensões',
+        footerLabel: 'Dashboard Musical Decifra',
+      };
+    }
+    if (mediaType === 'book') {
+      return {
+        creatorLabel: 'Autor(a)',
+        durationLabel: 'Extensão / Edição',
+        whereLabel: 'Onde encontrar',
+        numbersTitle: 'Os números do livro',
+        storyEyebrow: 'SPOILER TOTAL',
+        storyTitle: 'A história, ato a ato',
+        storyNav: 'História c/ spoiler',
+        alertTitle: 'Aviso de spoiler total:',
+        alertBody: 'esta página revela o desfecho e as viradas centrais da obra. Feita para depois da leitura.',
+        posterCaption: 'a capa já é o resumo: a tese estampada antes da primeira página',
+        castEyebrow: 'ELENCO & ARQUÉTIPOS',
+        castTitle: 'Personagens e conflitos',
+        castLeftTitle: 'Personagens centrais',
+        castRightTitle: 'Dilemas & Espelhos',
+        footerLabel: 'Dashboard Literário Decifra',
+      };
+    }
+    return {
+      creatorLabel: 'Direção',
+      durationLabel: 'Duração',
+      whereLabel: 'Onde assistir',
+      numbersTitle: 'Os números do filme',
+      storyEyebrow: 'SPOILER TOTAL',
+      storyTitle: 'A história, ato a ato',
+      storyNav: 'História c/ spoiler',
+      alertTitle: 'Aviso de spoiler total:',
+      alertBody: 'esta página revela o final e os segredos centrais da trama. Feita para depois de assistir.',
+      posterCaption: 'o pôster já é o resumo: a obsessão visual da obra',
+      castEyebrow: 'ELENCO EM DOBRO',
+      castTitle: 'Personagens: camadas e conflitos',
+      castLeftTitle: 'Personagens principais',
+      castRightTitle: 'Dilemas internos',
+      footerLabel: 'Dashboard do Filme',
+    };
+  }, [mediaType]);
+
+  const creatorName = clean(result.info?.director || result.info?.author, 'Não informado');
+  const genreDisplay = clean(result.info?.genre, 'Obra Analisada');
+  const yearDisplay = result.info?.year ? String(result.info.year) : '—';
+  const headline = splitHeadline(title);
+
+  const ratings = useMemo(() => {
+    const list = result.ratings || [];
+    if (list.length > 0) return list;
+    return [
+      { criterion: 'Profundidade', score: 9.0, explanation: 'Densidade temática e simbólica.' },
+      { criterion: 'Impacto', score: 8.5, explanation: 'Força emocional e memorabilidade.' },
+      { criterion: 'Construção', score: 8.5, explanation: 'Coesão narrativa e estética.' },
+    ];
+  }, [result.ratings]);
+
+  const topThreeRatings = ratings.slice(0, 3);
+  const overallAvg = useMemo(() => {
+    const avg = ratings.reduce((acc, r) => acc + (Number(r.score) || 0), 0) / Math.max(1, ratings.length);
+    return formatScore(avg);
+  }, [ratings]);
+
+  const heroMetricCards = useMemo(() => {
+    const imdb = clean(result.dashboardMeta?.imdbScore, omdbData?.imdbScore || tmdbMeta?.voteAverage || '');
+    const rt = clean(result.dashboardMeta?.rottenTomatoes, omdbData?.rottenTomatoes || '');
+    const audience = clean(result.dashboardMeta?.audienceScore, omdbData?.metacritic || '');
+
+    if (imdb || rt || audience) {
+      const publicLabel = omdbData?.imdbScore
+        ? omdbData?.imdbVotes
+          ? `IMDb · ${omdbData.imdbVotes}`
+          : 'IMDb · público'
+        : tmdbMeta?.voteCount
+        ? `TMDB · ${tmdbMeta.voteCount}`
+        : 'Público';
+
+      return [
+        {
+          value: imdb || `${formatScore(topThreeRatings[0]?.score ?? 8.5)}/10`,
+          label: publicLabel,
+        },
+        {
+          value: rt || `${formatScore(topThreeRatings[0]?.score ?? 8.5)}/10`,
+          label: rt ? 'Rotten Tomatoes · crítica' : topThreeRatings[0]?.criterion || 'Crítica',
+        },
+        {
+          value: audience || `${overallAvg}/10`,
+          label: omdbData?.metacritic ? 'Metacritic · crítica' : audience ? 'CinemaScore · plateia' : 'Média Decifra',
+        },
+      ];
+    }
+
+    return topThreeRatings.map((item) => ({
+      value: `${formatScore(item.score)}/10`,
+      label: item.criterion,
+    }));
+  }, [result.dashboardMeta, omdbData, tmdbMeta, topThreeRatings, overallAvg]);
+
+  const maxRatingScore = useMemo(
+    () => Math.max(10, ...ratings.map((r) => Number(r.score) || 0)),
+    [ratings]
+  );
+
+  const titleNumerology = useMemo(() => {
+    const letters = title
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Z]/g, '');
+    const sum = letters.split('').reduce((acc, ch) => acc + (ch.charCodeAt(0) - 64), 0);
+    let reduced = sum;
+    while (reduced > 9 && reduced !== 11 && reduced !== 22 && reduced !== 23) {
+      reduced = String(reduced)
+        .split('')
+        .reduce((a, d) => a + Number(d), 0);
+    }
+    return { sum, count: letters.length, reduced };
+  }, [title]);
+
+  const storyActs = useMemo(() => {
+    const acts: Array<{ badge: string; title: string; body: string; isReveal?: boolean }> = [];
+    const scenes = (result.spoilers?.keyScenes || []).filter(Boolean);
+    const customActTitles = result.dashboardMeta?.actTitles || [];
+
+    scenes.forEach((scene, idx) => {
+      const actNum = idx + 1;
+      const stage =
+        idx === 0
+          ? 'ATO 1 — O INÍCIO'
+          : idx === scenes.length - 1
+          ? 'ATO 2 — A ESCALADA'
+          : `ATO ${Math.min(2, idx + 1)} — DESENVOLVIMENTO`;
+      const derivedTitle =
+        clean(customActTitles[idx]) ||
+        scene.split(/[.:;—]/)[0].trim().split(/\s+/).slice(0, 5).join(' ');
+      acts.push({
+        badge: `${actNum} · ${stage}`,
+        title: derivedTitle || `Momento ${actNum}`,
+        body: scene,
+      });
+    });
+
+    if (clean(result.spoilers?.twists)) {
+      acts.push({
+        badge: `${acts.length + 1} · ATO 3 — A REVELAÇÃO`,
+        title: 'A grande virada',
+        body: result.spoilers.twists,
+        isReveal: true,
+      });
+    }
+
+    if (clean(result.spoilers?.finalExplained)) {
+      acts.push({
+        badge: `${acts.length + 1} · FINAL`,
+        title: 'O desfecho explicado',
+        body: result.spoilers.finalExplained,
+      });
+    }
+
+    if (acts.length === 0) {
+      acts.push({
+        badge: '1 · SÍNTESE NARRATIVA',
+        title: 'Estrutura central',
+        body: clean(result.deepEssay || result.info?.synopsis, 'Análise narrativa detalhada.'),
+      });
+    }
+
+    return acts;
+  }, [result]);
+
+  const curiositiesList = useMemo(() => {
+    const items: string[] = [];
+    (result.hiddenElements || []).forEach((el) => {
+      if (clean(el)) items.push(el);
+    });
+    (result.symbols || []).forEach((sym) => {
+      if (clean(sym.name) && clean(sym.representation)) {
+        items.push(`${sym.name}: ${sym.representation}`);
+      }
+    });
+    return items.slice(0, 6);
+  }, [result]);
+
+  const reflectionCards = useMemo(() => {
+    const cards: Array<{ title: string; body: string }> = [];
+    (result.synthesis?.arguments || []).forEach((arg) => {
+      if (clean(arg.title) && clean(arg.paragraph)) {
+        cards.push({ title: arg.title, body: arg.paragraph });
+      }
+    });
+    (result.lessons?.human || []).forEach((item, idx) => {
+      if (clean(item) && cards.length < 4) {
+        cards.push({ title: `Dimensão humana ${idx + 1}`, body: item });
+      }
+    });
+    (result.lessons?.existential || []).forEach((item, idx) => {
+      if (clean(item) && cards.length < 4) {
+        cards.push({ title: `Questão existencial ${idx + 1}`, body: item });
+      }
+    });
+    return cards.slice(0, 4);
+  }, [result]);
+
+  const scrollToSection = (id: string) => {
+    setActiveNavId(id);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const navItems = [
+    { id: 'dash-visao-geral', label: 'Visão geral' },
+    { id: 'dash-numeros', label: 'Os números' },
+    { id: 'dash-historia', label: labels.storyNav },
+    { id: 'dash-personagens', label: 'Personagens' },
+    { id: 'dash-enigma', label: 'O enigma real' },
+    { id: 'dash-reflexao', label: 'Reflexão' },
+    { id: 'dash-notas', label: 'Minhas notas' },
+  ];
+
+  const featuredQuote = clean(
+    result.perspectives?.[0]?.impactPhrase || result.perspectives?.[0]?.quote,
+    result.exegesis?.centralThesis || ''
+  );
+  const featuredQuoteSource = clean(
+    result.perspectives?.[0]?.source || result.perspectives?.[0]?.name,
+    'Análise Exegética Decifra'
+  );
+
+  const heroPoster = gallery.poster || imageUrl;
+  const heroBackdrop = gallery.backdrop || heroPoster;
+  const castSceneImage = gallery.stills[0] || heroBackdrop;
+  const realLifeImage = gallery.stills[1] || '';
+  const curiositiesImage = gallery.stills[2] || gallery.stills[0] || heroBackdrop;
+
+  const fallbackImg = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (heroPoster && img.src !== heroPoster) {
+      img.src = heroPoster;
+    }
+  };
+
+  return (
+    <div className="full-dashboard-overlay fixed inset-0 z-[1500] overflow-y-auto bg-[#F4EFE6] text-[#1F1A17] pb-16">
+      {/* Barra superior de retorno e exportação */}
+      <div className="no-print bg-[#EAE2D3] border-b border-[#D8CBB8] px-4 md:px-8 py-2.5">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4C5B0] bg-[#FAF7F1] px-3.5 py-1.5 text-xs font-semibold text-[#3A2D1F] hover:border-[#A32018] hover:text-[#A32018] transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={14} />
+            Voltar para cards
+          </button>
+          <div className="flex items-center gap-2">
+            <span className="hidden md:inline text-[11px] uppercase tracking-[0.16em] text-[#7D6B58] font-semibold">
+              Modo Dashboard Completo
+            </span>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4C5B0] bg-[#FAF7F1] px-3.5 py-1.5 text-xs font-semibold text-[#3A2D1F] hover:border-[#9E650F] hover:text-[#9E650F] transition-colors cursor-pointer"
+            >
+              <Printer size={14} />
+              Imprimir / PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* HERO ATMOSFÉRICO */}
+      <section className="relative overflow-hidden border-b border-[#DFD4C4]">
+        {heroBackdrop && (
+          <img
+            src={heroBackdrop}
+            alt=""
+            aria-hidden="true"
+            onError={fallbackImg}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[260px] md:h-full w-full object-cover object-top md:object-center grayscale sepia-[0.2] contrast-110 opacity-30 md:opacity-45"
+          />
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DDD4C2]/65 via-[#EAE2D2]/88 to-[#F4EFE6] md:from-[#D9D1BF]/55 md:via-[#E7DFCE]/70 md:to-[#F4EFE6]" />
+
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 md:px-10 pt-5 md:pt-10 pb-7 md:pb-10">
+          {/* Cabeçalho compacto no Mobile (Título à esquerda + Pôster à direita, sem cortes) */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 items-start md:items-center">
+            <div className="md:col-span-8 space-y-3.5 md:space-y-4">
+              <div className="flex items-start justify-between gap-3 md:block">
+                <div className="min-w-0 flex-1 space-y-2 md:space-y-3">
+                  <p className="text-[10px] md:text-[11px] font-bold uppercase tracking-[0.18em] md:tracking-[0.22em] text-[#8E6A37] leading-snug">
+                    {genreDisplay} · {yearDisplay} · {creatorName}
+                  </p>
+
+                  <h1 className="font-typewriter text-[2.1rem] sm:text-4xl md:text-5xl lg:text-[3.35rem] leading-[1.06] text-[#1D1814] tracking-tight break-words">
+                    {headline.main}{' '}
+                    {headline.accent && <span className="text-[#A32018]">{headline.accent}</span>}
+                  </h1>
+
+                  {clean(result.info?.originalTitle) && (
+                    <p className="italic text-[0.92rem] md:text-lg text-[#4B3F33] leading-snug">
+                      {result.info.originalTitle} — “
+                      {clean(result.exegesis?.centralThesis, title).split(/(?<=[.!?])\s+/)[0]}”
+                    </p>
+                  )}
+                </div>
+
+                {/* Mini-pôster alinhado no Mobile para nunca cortar na dobra da tela */}
+                <div className="md:hidden shrink-0 flex flex-col items-center pt-1">
+                  <div className="w-24 aspect-[2/3] rotate-[1.5deg] rounded-xl overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.32)] border border-black/15 bg-[#1A1410]">
+                    <img
+                      src={heroPoster}
+                      alt={`Pôster de ${title}`}
+                      onError={fallbackImg}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[0.88rem] md:text-[0.95rem] leading-relaxed text-[#2C241D] max-w-2xl">
+                {clean(result.info?.synopsis || result.whyWatch)}
+              </p>
+
+              <div className="rounded-xl border border-[#A32018]/35 bg-[#8E4B43]/10 px-3.5 md:px-4 py-2.5 flex items-start gap-2.5 text-[11.5px] md:text-[13px] text-[#3B2622]">
+                <AlertTriangle size={15} className="text-[#A32018] shrink-0 mt-0.5" />
+                <p>
+                  <strong className="text-[#A32018]">{labels.alertTitle}</strong> {labels.alertBody}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 md:gap-3 pt-1">
+                {heroMetricCards.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-[#E0D4C3] bg-[#FAF7F1]/94 px-2 md:px-3 py-2.5 md:py-3 text-center shadow-sm"
+                  >
+                    <p className="text-lg sm:text-xl md:text-[1.7rem] font-semibold text-[#9E650F] leading-tight">
+                      {item.value}
+                    </p>
+                    <p className="text-[10px] md:text-[11px] text-[#6D5E4E] mt-1 leading-tight break-words">
+                      {item.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Pôster grande na coluna direita (Desktop / Tablet) */}
+            <div className="hidden md:flex md:col-span-4 flex-col items-center">
+              <div className="w-52 md:w-56 aspect-[2/3] rotate-[1.5deg] rounded-2xl overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.38)] border border-black/15 bg-[#1A1410]">
+                <img
+                  src={heroPoster}
+                  alt={`Pôster de ${title}`}
+                  onError={fallbackImg}
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+              <p className="font-handwriting text-lg text-[#8C6226] italic text-center mt-3 max-w-[230px] leading-tight">
+                {clean(result.dashboardMeta?.posterCaption, labels.posterCaption)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BARRA DE NAVEGAÇÃO STICKY */}
+      <nav className="no-print sticky top-0 z-30 border-b border-[#DFD4C4] bg-[#EFE9DD]/95 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 md:px-10 py-2.5 md:py-3 flex flex-wrap md:flex-nowrap items-center justify-center md:justify-start gap-1.5 md:gap-6">
+          {navItems.map((item) => {
+            const isActive = activeNavId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => scrollToSection(item.id)}
+                className={`px-2.5 py-1 md:p-0 rounded-full md:rounded-none border md:border-0 text-[11px] md:text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#A32018]/45 bg-[#A32018]/10 md:bg-transparent text-[#A32018] font-semibold'
+                    : 'border-[#DDD0BE] bg-[#FAF7F1]/90 md:bg-transparent text-[#5E4E3E] hover:text-[#A32018]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* CONTEÚDO PRINCIPAL EM 7 SEÇÕES */}
+      <div className="max-w-5xl mx-auto px-6 md:px-10 space-y-16 pt-12">
+        {/* SEÇÃO 1: VISÃO GERAL */}
+        <section id="dash-visao-geral" className="scroll-mt-16 space-y-7">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              FICHA DO CASO
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">Visão geral</h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+            <div className="md:col-span-7 space-y-4 text-[0.95rem] leading-[1.72] text-[#2C241D]">
+              <p>{clean(result.whyWatch || result.info?.synopsis)}</p>
+              {clean(result.exegesis?.authorIntention) && <p>{result.exegesis.authorIntention}</p>}
+              {featuredQuote && (
+                <blockquote className="pt-2 space-y-1.5">
+                  <p className="serif italic text-xl text-[#8C6226] leading-snug">
+                    “{featuredQuote}”
+                  </p>
+                  <footer className="text-xs text-[#7D6B58]">— {featuredQuoteSource}</footer>
+                </blockquote>
+              )}
+            </div>
+
+            <div className="md:col-span-5 rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm">
+              <h3 className="serif text-lg font-bold text-[#1D1814] mb-3">Ficha técnica</h3>
+              <dl className="divide-y divide-dashed divide-[#DFD4C4] text-[13px]">
+                {[
+                  { label: labels.creatorLabel, value: creatorName },
+                  { label: 'Título original', value: clean(result.info?.originalTitle, title) },
+                  { label: 'Gênero', value: genreDisplay },
+                  { label: 'Ano', value: yearDisplay },
+                  { label: labels.durationLabel, value: clean(result.info?.duration, '—') },
+                  { label: 'Classificação', value: clean(result.dashboardMeta?.ageRating || omdbData?.rated, '—') },
+                  { label: 'País / Origem', value: clean(result.info?.country, '—') },
+                  { label: labels.whereLabel, value: clean(result.info?.whereToWatch, 'Consulte plataformas') },
+                ].map((row) => (
+                  <div key={row.label} className="py-2.5 grid grid-cols-12 gap-2">
+                    <dt className="col-span-5 font-medium text-[#9E650F]">{row.label}</dt>
+                    <dd className="col-span-7 text-[#2C241D]">{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
+            {[
+              { value: clean(result.dashboardMeta?.releaseDate || omdbData?.released || tmdbMeta?.releaseDate, yearDisplay), label: 'Lançamento' },
+              { value: clean(result.info?.duration, '—'), label: labels.durationLabel },
+              { value: clean(result.dashboardMeta?.ageRating || omdbData?.rated, `${overallAvg}/10`), label: result.dashboardMeta?.ageRating || omdbData?.rated ? 'Classificação indicativa' : 'Média Decifra' },
+              { value: clean(result.dashboardMeta?.centralConcept, `${(result.perspectives || []).length || 10} visões`), label: result.dashboardMeta?.centralConcept ? 'Conceito central' : 'Pensadores analisando' },
+            ].map((card) => (
+              <div
+                key={card.label}
+                className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] px-4 py-3.5 text-center shadow-sm"
+              >
+                <p className="text-xl font-semibold text-[#9E650F]">{card.value}</p>
+                <p className="text-[11px] text-[#6D5E4E] mt-1">{card.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* SEÇÃO 2: OS NÚMEROS */}
+        <section id="dash-numeros" className="scroll-mt-16 space-y-6 pt-4 border-t border-[#E4D9C8]">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              PAINEL DE DADOS
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">{labels.numbersTitle}</h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          <div className="space-y-4">
+            <h3 className="text-sm font-bold text-[#1D1814]">Critérios avaliados pelo Decifra</h3>
+            <div className="space-y-3.5">
+              {ratings.map((item, idx) => {
+                const pct = Math.max(12, Math.min(100, ((Number(item.score) || 0) / maxRatingScore) * 100));
+                const barColor =
+                  idx === 0 ? 'bg-[#A32018]' : idx === 1 ? 'bg-[#C48F36]' : 'bg-[#8C6A3E]';
+                return (
+                  <div key={idx} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs md:text-[13px] text-[#2C241D]">
+                      <span>
+                        {item.criterion} — <strong>{formatScore(item.score)}/10</strong>
+                      </span>
+                    </div>
+                    <div className="h-3.5 w-full rounded-full bg-[#E5DAC7] overflow-hidden">
+                      <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+            {heroMetricCards.map((item, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-1"
+              >
+                <p className="text-2xl font-semibold text-[#9E650F]">{item.value}</p>
+                <p className="text-xs font-semibold text-[#1D1814]">{item.label}</p>
+                {topThreeRatings[idx]?.explanation && (
+                  <p className="text-xs text-[#6D5E4E] leading-relaxed">{topThreeRatings[idx].explanation}</p>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {(clean(result.dashboardMeta?.boxOffice || omdbData?.boxOffice) || clean(omdbData?.awards)) && (
+            <div className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 text-xs text-[#3A2D1F] flex flex-wrap gap-x-6 gap-y-2">
+              {clean(result.dashboardMeta?.budget) && (
+                <span><strong>Orçamento:</strong> {result.dashboardMeta?.budget}</span>
+              )}
+              {clean(result.dashboardMeta?.boxOffice || omdbData?.boxOffice) && (
+                <span><strong>Bilheteria:</strong> {clean(result.dashboardMeta?.boxOffice, omdbData?.boxOffice || '')}</span>
+              )}
+              {clean(omdbData?.awards) && (
+                <span><strong>Reconhecimento:</strong> {omdbData?.awards}</span>
+              )}
+            </div>
+          )}
+
+          {(result.exegesis?.nuances || []).length > 0 && (
+            <ul className="space-y-2 text-[0.9rem] text-[#2C241D] list-disc pl-5">
+              {result.exegesis.nuances.map((nuance, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {nuance}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {clean(result.exegesis?.centralThesis) && (
+            <div className="rounded-xl border border-[#D4B475] bg-[#FAF7F1] px-5 py-4 text-sm text-[#3A2D1F]">
+              <span className="text-xl font-semibold text-[#9E650F] mr-2">{overallAvg}/10</span>
+              <span>{result.exegesis.centralThesis}</span>
+            </div>
+          )}
+        </section>
+
+        {/* SEÇÃO 3: HISTÓRIA ATO A ATO */}
+        <section id="dash-historia" className="scroll-mt-16 space-y-6 pt-4 border-t border-[#E4D9C8]">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              {labels.storyEyebrow}
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">{labels.storyTitle}</h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          <div className="space-y-4">
+            {storyActs.map((act, idx) => (
+              <div
+                key={idx}
+                className={`rounded-2xl border p-5 shadow-sm space-y-2 ${
+                  act.isReveal
+                    ? 'border-[#A32018] bg-[#A32018]/[0.04]'
+                    : 'border-[#DFD4C4] bg-[#FAF7F1]'
+                }`}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A32018]">
+                  {act.badge}
+                </p>
+                <h3 className="serif text-xl font-bold text-[#1D1814]">{act.title}</h3>
+                <p className="text-[0.92rem] leading-[1.68] text-[#2C241D]">{act.body}</p>
+              </div>
+            ))}
+          </div>
+
+          {clean(result.spoilers?.finalExplained || result.synthesis?.conclusion) && (
+            <div className="rounded-2xl border border-[#D4B475] bg-[#FAF7F1] p-5 shadow-sm space-y-1.5">
+              <h3 className="serif text-base font-bold text-[#1D1814]">
+                O final explicado em síntese
+              </h3>
+              <p className="text-[0.92rem] leading-[1.68] text-[#2C241D]">
+                {clean(result.spoilers?.finalExplained, result.synthesis?.conclusion)}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* SEÇÃO 4: PERSONAGENS & CONFLITOS */}
+        <section id="dash-personagens" className="scroll-mt-16 space-y-6 pt-4 border-t border-[#E4D9C8]">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              {labels.castEyebrow}
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">{labels.castTitle}</h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            <div className="space-y-3">
+              <h3 className="serif text-lg font-bold text-[#1D1814]">{labels.castLeftTitle}</h3>
+              <dl className="divide-y divide-dashed divide-[#DFD4C4] text-[13px]">
+                {(result.characters || []).map((char, idx) => (
+                  <div key={idx} className="py-3 grid grid-cols-12 gap-3">
+                    <dt className="col-span-4 font-semibold text-[#9E650F]">{char.name}</dt>
+                    <dd className="col-span-8 text-[#2C241D] leading-relaxed">
+                      <span className="font-semibold">{char.dramaticFunction}</span> — {char.description}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="space-y-5">
+              <h3 className="serif text-lg font-bold text-[#1D1814]">{labels.castRightTitle}</h3>
+              <dl className="divide-y divide-dashed divide-[#DFD4C4] text-[13px]">
+                {(result.characterConflicts || []).map((conf, idx) => (
+                  <div key={idx} className="py-3 grid grid-cols-12 gap-3">
+                    <dt className="col-span-4 font-semibold text-[#9E650F]">{conf.name}</dt>
+                    <dd className="col-span-8 text-[#2C241D] leading-relaxed space-y-1">
+                      <p><strong>Desejo:</strong> {conf.centralDesire}</p>
+                      <p><strong>Medo:</strong> {conf.hiddenFear}</p>
+                      <p className="text-[#5E4E3E] italic">{conf.symbolicRole}</p>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {castSceneImage && (
+                <figure className="pt-2 space-y-2">
+                  <div className="rounded-2xl overflow-hidden border border-[#DFD4C4] shadow-md bg-[#1A1410]">
+                    <img
+                      src={castSceneImage}
+                      alt={`${title} — cena`}
+                      onError={fallbackImg}
+                      className="w-full h-56 object-cover object-center"
+                    />
+                  </div>
+                  <figcaption className="font-handwriting text-base text-[#8C6226] italic">
+                    {clean(result.spoilers?.postEndingSymbols, labels.posterCaption)}
+                  </figcaption>
+                </figure>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO 5: O ENIGMA NA VIDA REAL */}
+        <section id="dash-enigma" className="scroll-mt-16 space-y-6 pt-4 border-t border-[#E4D9C8]">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              FORA DA TELA
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">
+              {clean(result.realLifeStory?.title, 'O enigma na vida real')}
+            </h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm space-y-2">
+              <h3 className="serif text-base font-bold text-[#1D1814]">Origem e contexto real</h3>
+              <p className="text-[0.9rem] leading-relaxed text-[#2C241D]">
+                {clean(result.realLifeStory?.description, result.alternativeReadings?.philosophical)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm space-y-2">
+              <h3 className="serif text-base font-bold text-[#1D1814]">A explicação da mente</h3>
+              <p className="text-[0.9rem] leading-relaxed text-[#2C241D]">
+                {clean(result.alternativeReadings?.psychological, result.exegesis?.centralThesis)}
+              </p>
+            </div>
+          </div>
+
+          {clean(result.realLifeStory?.connection) && (
+            <div className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+              <div className={`${realLifeImage ? 'md:col-span-8' : 'md:col-span-12'} space-y-2`}>
+                <h3 className="serif text-base font-bold text-[#1D1814]">Por que conecta tanto?</h3>
+                <p className="text-[0.9rem] leading-relaxed text-[#2C241D]">
+                  {result.realLifeStory.connection}
+                </p>
+              </div>
+              {realLifeImage && (
+                <div className="md:col-span-4 rounded-xl overflow-hidden border border-[#DFD4C4] shadow-sm bg-[#1A1410]">
+                  <img
+                    src={realLifeImage}
+                    alt={clean(result.realLifeStory?.title, title)}
+                    onError={fallbackImg}
+                    className="w-full h-40 object-cover object-center"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <h3 className="serif text-base font-bold text-[#1D1814]">
+              Decifrando o padrão do título: “{title}”
+            </h3>
+            <p className="text-xs text-[#5E4E3E]">
+              Cada letra vale sua posição no alfabeto (A=1 … Z=26):
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm">
+                <p className="text-2xl font-semibold text-[#9E650F]">{titleNumerology.sum}</p>
+                <p className="text-[11px] text-[#6D5E4E] mt-1">Soma das letras</p>
+              </div>
+              <div className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm">
+                <p className="text-2xl font-semibold text-[#9E650F]">{titleNumerology.count}</p>
+                <p className="text-[11px] text-[#6D5E4E] mt-1">Nº de letras</p>
+              </div>
+              <div className="rounded-xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm">
+                <p className="text-2xl font-semibold text-[#9E650F]">{titleNumerology.reduced}</p>
+                <p className="text-[11px] text-[#6D5E4E] mt-1">Redução simbólica</p>
+              </div>
+            </div>
+          </div>
+
+          {clean(result.alternativeReadings?.spiritual) && (
+            <div className="rounded-2xl border border-[#D4B475] bg-[#FAF7F1] p-5 shadow-sm space-y-2">
+              <h3 className="serif text-base font-bold text-[#1D1814]">Leitura espiritual e simbólica</h3>
+              <p className="text-[0.9rem] leading-relaxed text-[#2C241D]">
+                {result.alternativeReadings.spiritual}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* SEÇÃO 6: CURIOSIDADES & REFLEXÃO */}
+        <section id="dash-reflexao" className="scroll-mt-16 space-y-10 pt-4 border-t border-[#E4D9C8]">
+          <div className="space-y-5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+                BASTIDORES & SÍMBOLOS
+              </p>
+              <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">Curiosidades</h2>
+              <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+              <ul className="md:col-span-7 space-y-3 text-[0.92rem] text-[#2C241D] list-disc pl-5">
+                {curiositiesList.map((item, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              {curiositiesImage && (
+                <figure className="md:col-span-5 space-y-2">
+                  <div className="rounded-2xl overflow-hidden border border-[#DFD4C4] shadow-md bg-[#1A1410]">
+                    <img
+                      src={curiositiesImage}
+                      alt={`${title} — bastidores`}
+                      onError={fallbackImg}
+                      className="w-full h-72 object-cover object-top"
+                    />
+                  </div>
+                  <figcaption className="font-handwriting text-base text-[#8C6226] italic">
+                    {clean(result.symbols?.[0]?.reflection, labels.posterCaption)}
+                  </figcaption>
+                </figure>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+                PARA PENSAR
+              </p>
+              <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">
+                Reflexão: o que a obra pergunta
+              </h2>
+              <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {reflectionCards.map((card, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm space-y-2"
+                >
+                  <h3 className="serif text-base font-bold text-[#1D1814]">{card.title}</h3>
+                  <p className="text-[0.9rem] leading-relaxed text-[#2C241D]">{card.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO 7: PERGUNTAS & MINHAS NOTAS */}
+        <section id="dash-notas" className="scroll-mt-16 space-y-6 pt-4 border-t border-[#E4D9C8]">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
+              SEU CADERNO
+            </p>
+            <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">
+              Perguntas para sua nota
+            </h2>
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+          </div>
+
+          {(result.lessons?.reflectionQuestions || []).length > 0 && (
+            <ul className="space-y-2 text-[0.92rem] text-[#2C241D] list-disc pl-5">
+              {result.lessons.reflectionQuestions.map((q, idx) => (
+                <li key={idx} className="leading-relaxed">
+                  {q}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="serif text-lg font-bold text-[#1D1814]">Minhas notas</h3>
+                <p className="text-[11px] text-[#7D6B58] mt-0.5">
+                  Tema:{' '}
+                  {(result.dashboardMeta?.themeTags?.length
+                    ? result.dashboardMeta.themeTags
+                    : ['Reflexão', 'Simbolismo', 'Conflito', 'Final explicado', 'Cena marcante']
+                  ).join(' · ')}
+                </p>
+              </div>
+              <label className="text-xs text-[#6D5E4E] flex items-center gap-1.5">
+                <span>Minha nota pessoal:</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  maxLength={4}
+                  placeholder="___"
+                  value={personalScore}
+                  onChange={(e) => {
+                    setPersonalScore(e.target.value);
+                    persistNotes(personalNote, e.target.value);
+                  }}
+                  className="w-12 text-center border-b border-[#8C6226] bg-transparent font-semibold text-[#1D1814] focus:outline-none"
+                />
+                <span>/ 10</span>
+              </label>
+            </div>
+
+            <textarea
+              rows={7}
+              value={personalNote}
+              onChange={(e) => {
+                setPersonalNote(e.target.value);
+                persistNotes(e.target.value, personalScore);
+              }}
+              placeholder="Escreva aqui suas reflexões, cenas marcantes ou conexões pessoais..."
+              className="w-full ruled-notebook bg-transparent text-[0.95rem] text-[#2C241D] placeholder:text-[#9A8B7A] focus:outline-none resize-y py-1"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-[#DFD4C4] bg-[#EFE9DC]/80 p-5 space-y-3">
+            <h3 className="serif text-sm font-bold text-[#1D1814]">Fontes e créditos</h3>
+            <p className="text-xs leading-relaxed text-[#5E4E3E]">
+              Análise exegética gerada pela plataforma <strong>Decifra</strong> ({title} · {yearDisplay} · {creatorName}).
+              Perspectivas baseadas em {((result.perspectives || []).slice(0, 5).map((p) => p.name)).join(', ')} e outros pensadores.
+            </p>
+            <p className="font-handwriting text-lg italic text-[#8C6226] text-center pt-1">
+              “{clean(result.synthesis?.conclusion, 'Toda obra revela quem a contempla.')}”
+            </p>
+          </div>
+        </section>
+
+        <footer className="border-t border-[#DFD4C4] pt-4 flex items-center justify-between text-[11px] text-[#7D6B58]">
+          <span>{labels.footerLabel}</span>
+          <span>{title}</span>
+          <span>Decifra</span>
+        </footer>
+      </div>
+    </div>
+  );
+};

@@ -92,6 +92,23 @@ export interface ThinkerPerspective {
   commentary: string;
 }
 
+export interface DashboardMeta {
+  tagline?: string;
+  posterCaption?: string;
+  ageRating?: string;
+  releaseDate?: string;
+  centralConcept?: string;
+  imdbScore?: string;
+  imdbVotes?: string;
+  rottenTomatoes?: string;
+  audienceScore?: string;
+  budget?: string;
+  boxOffice?: string;
+  criticalConsensus?: string;
+  themeTags?: string[];
+  actTitles?: string[];
+}
+
 export interface MovieAnalysis {
   info: MovieInfo;
   ratings: Rating[];
@@ -109,4 +126,5 @@ export interface MovieAnalysis {
   realLifeStory: RealLifeStory;
   synthesis: Synthesis; // Layer 9
   perspectives: ThinkerPerspective[]; // Layer 10
+  dashboardMeta?: DashboardMeta;
 }

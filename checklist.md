@@ -49,6 +49,14 @@
 - [x] Implementar Cloud Function `verifyPlayPurchase` (validação Google Play Developer API + `acknowledge` automático)
 - [x] Conectar botão "Excluir minha conta" (com confirmação em 2 etapas), links legais/denúncia de IA e checkout híbrido (Mercado Pago na Web/Mobile + Play Billing no TWA) no `App.tsx`
 - [x] Criar guia pronto de preenchimento do Google Play Console (`android-twa/PLAY_STORE_CHECKLIST.md`)
-- [ ] Fazer `firebase deploy` (Hosting + Functions) para publicar todas as adequações
+- [x] Fazer `firebase deploy --only hosting` para publicar todas as adequações do PWA/Dashboard em `https://decifra-premium.web.app`
+- [ ] Configurar `PLAY_SERVICE_ACCOUNT_JSON` e fazer `firebase deploy --only functions`
 - [ ] Gerar `android.keystore` e compilar `app-release-bundle.aab` via Bubblewrap em `android-twa/`
-- [ ] Abrir Google Play Console, cadastrar o app/assinaturas, colar o SHA-256 do Play App Signing em `assetlinks.json`, configurar `PLAY_SERVICE_ACCOUNT_JSON` e iniciar Teste Fechado (14 dias)
+- [ ] Abrir Google Play Console, cadastrar o app/assinaturas, colar o SHA-256 do Play App Signing em `assetlinks.json`, e iniciar Teste Fechado (14 dias)
+- [x] Barra superior de predefinições de tela (`DevicePreviewShell`: Xiaomi Poco X4 Pro `393×873`, iPhone 16 `393×852`, Samsung Galaxy Tab S6 `800×1280` e Desktop) para visualização local fiel em diferentes dispositivos
+- [x] Corrigir corte/truncamento de título e subtítulo no cabeçalho detalhado das seções (`DecifraResultScreen.tsx`) e compactar botão "Voltar" no mobile
+- [x] Implementar Fase 1 (Desktop) do **Dashboard Completo Editorial** (`DecifraFullDashboard.tsx`) com botão ao lado de Compartilhar, 7 seções temáticas, caderno interativo (`localStorage`) e suporte a Imprimir/PDF
+- [x] Buscar e distribuir múltiplas imagens distintas por obra (`fetchGalleryImages` em `image-search.ts`: pôster, backdrop/cenas TMDB, Wikipédia, Google Books e iTunes) nas seções do Dashboard Completo
+- [x] Enriquecer `MovieAnalysis` (`dashboardMeta` opcional), `omdbSearch` (`exactTitle`), fundo atmosférico do Hero mais nítido, notas reais (IMDb/Rotten Tomatoes/Metacritic), experimento de padrão do título e tags temáticas no caderno sem impactar o modo tradicional
+- [x] Implementar Fase 2 (Mobile Premium) do Dashboard Completo: mini-pôster alinhado ao título sem cortes na dobra, fundo atmosférico enquadrado no topo, notas reais TMDB/OMDb nos cards do Hero e correção definitiva do pôster no modo tradicional
+- [x] Exibir todas as 7 abas de navegação do Dashboard Completo em pílulas centralizadas no mobile (sem barra de rolagem horizontal e com destaque ativo)

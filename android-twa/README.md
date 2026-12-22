@@ -2,8 +2,8 @@
 
 Este diretório contém a configuração oficial do **Trusted Web Activity (TWA)** para publicar o **Decifra** na Google Play Store mantendo o mesmo PWA sincronizado com o Desktop/Web.
 
-- **Nome no Android:** `Decifra`
-- **Package ID:** `com.decifra.app`
+- **Nome no Android:** `Decifra Da Vinci`
+- **Package ID:** `com.fertaisetech.decifradavinci`
 - **Host PWA:** `https://decifra-premium.web.app`
 - **Play Billing (Digital Goods API):** Habilitado em `twa-manifest.json`
 

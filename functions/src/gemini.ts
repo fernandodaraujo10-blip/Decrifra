@@ -82,6 +82,9 @@ ESPECIFICAÇÕES POR CATEGORIA:
 - SE FOR LIVRO: Foque na construção narrativa, na visão de mundo do autor, nos tropos literários e na riqueza do texto.
 - SE FOR MÚSICA: Foque na poética lírica, na ressonância emocional, no impacto cultural e na "alma" por trás da composição.
 
+CAMPO OPCIONAL dashboardMeta (para o Dashboard Editorial):
+Preencha sempre que possível: tagline (frase curta da obra), posterCaption (legenda poética curta do pôster), ageRating (ex: "16+"), releaseDate (ex: "31/03/1999"), centralConcept (ex: "2 mundos"), imdbScore (ex: "8,7/10"), rottenTomatoes (ex: "83%"), audienceScore (ex: "A-"), budget, boxOffice, criticalConsensus, themeTags (4-6 temas curtos) e actTitles (títulos narrativos curtos para cada cena de spoilers.keyScenes).
+
 Saída: JSON rigoroso (pt-BR). Sem spoilers (1-5).`;
 
 const RESPONSE_SCHEMA = {
@@ -266,6 +269,25 @@ const RESPONSE_SCHEMA = {
           source: { type: Type.STRING },
         },
         required: ["name", "subtitle", "intro", "interpretation", "meaning", "application", "impactPhrase", "source"]
+      }
+    },
+    dashboardMeta: {
+      type: Type.OBJECT,
+      properties: {
+        tagline: { type: Type.STRING },
+        posterCaption: { type: Type.STRING },
+        ageRating: { type: Type.STRING },
+        releaseDate: { type: Type.STRING },
+        centralConcept: { type: Type.STRING },
+        imdbScore: { type: Type.STRING },
+        imdbVotes: { type: Type.STRING },
+        rottenTomatoes: { type: Type.STRING },
+        audienceScore: { type: Type.STRING },
+        budget: { type: Type.STRING },
+        boxOffice: { type: Type.STRING },
+        criticalConsensus: { type: Type.STRING },
+        themeTags: { type: Type.ARRAY, items: { type: Type.STRING } },
+        actTitles: { type: Type.ARRAY, items: { type: Type.STRING } },
       }
     }
   },

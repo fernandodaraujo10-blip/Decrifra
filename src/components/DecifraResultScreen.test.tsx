@@ -62,7 +62,7 @@ describe('DecifraResultScreen', () => {
 
     expect(screen.getByText('The Matrix')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /compartilhar análise/i })).toBeInTheDocument();
-    expect(screen.getByText(/NOTAS \(9\.8\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/NOTAS \(9\.8\)/i).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('button', { name: /nova busca/i }));
     expect(onNewSearch).toHaveBeenCalledTimes(1);

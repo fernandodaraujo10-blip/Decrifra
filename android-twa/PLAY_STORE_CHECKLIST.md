@@ -5,8 +5,10 @@ Use este arquivo como referência na hora de cadastrar o **Decifra** no Google P
 ---
 
 ## 1. Identificação do Aplicativo
-- **Nome do app:** `Decifra`
-- **Package ID:** `com.decifra.app`
+- **Marca oficial:** `Decifra Da Vinci`
+- **Nome na Play Store:** `Decifra Da Vinci: Filmes e Séries` (ou `Decifra Da Vinci` se o campo limitar em 30 caracteres)
+- **Slogan:** `Todo filme esconde um segredo.`
+- **Package ID:** `com.fertaisetech.decifradavinci`
 - **Idioma padrão:** Português (Brasil) — `pt-BR`
 - **App ou Jogo:** Aplicativo
 - **Gratuito ou Pago:** Gratuito (com compras/assinaturas no app)

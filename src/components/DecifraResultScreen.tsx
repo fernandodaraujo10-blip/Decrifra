@@ -6,6 +6,7 @@ import {
   Eye,
   Heart,
   Landmark,
+  LayoutDashboard,
   Search,
   Share2,
   Sparkles,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MovieAnalysis } from '../../types';
 import { fetchDynamicImage, getCachedImage, setCachedImage } from '../core/image-search';
+import { DecifraFullDashboard } from './DecifraFullDashboard';
 
 type SectionItem = {
   id: string;
@@ -81,6 +83,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
   const [selectedSectionId, setSelectedSectionId] = useState<string>('essencia');
   const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
   const [selectedThinkerIndex, setSelectedThinkerIndex] = useState<number | null>(null);
+  const [showFullDashboard, setShowFullDashboard] = useState<boolean>(false);
   
   const [dynamicImage, setDynamicImage] = useState<string | null>(
     artistImage && artistImage.startsWith('http') ? artistImage : null
@@ -125,7 +128,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
         }
         
         const cached = getCachedImage(title, detectedType!);
-        if (cached) {
+        if (cached && cached.startsWith('http')) {
           if (isMounted) {
             setDynamicImage(cached);
             setImageLoading(false);
@@ -201,9 +204,20 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
     const characters = result.characters?.map((c) => `${c.name} (${c.dramaticFunction}): ${c.description}`).join(' ') || '';
     const perspectives = result.perspectives?.map((p) => p.name).join(', ') || '';
 
+    const topResumoDetail = cleanText(
+      [result.exegesis?.centralThesis, result.info?.synopsis, result.whyWatch, result.info?.whereToWatch ? `Onde encontrar: ${result.info.whereToWatch}.` : '']
+        .filter(Boolean)
+        .join(' ')
+    );
+    const topLeituraDetail = cleanText(
+      [result.info?.synopsis, ...(result.exegesis?.nuances || []), result.alternativeReadings?.philosophical, result.alternativeReadings?.psychological]
+        .filter(Boolean)
+        .join(' ')
+    );
+
     return [
       { id: 'essencia', title: 'A Essência', subtitle: 'Significado central.', detail: cleanText([result.exegesis?.centralThesis, result.exegesis?.authorIntention, result.whyWatch].filter(Boolean).join(' ')), icon: Sparkles },
-      { id: 'valoracao', title: 'Valoração', subtitle: 'Valores da obra.', detail: cleanText(ratingExplain), icon: Star },
+      { id: 'valoracao', title: `Notas (${overallRating})`, subtitle: 'Critérios e avaliação.', detail: cleanText(ratingExplain), icon: Star },
       { id: 'energia', title: 'Energia', subtitle: 'Carga emocional.', detail: cleanText(result.deepEssay), icon: Zap },
       { id: 'analise', title: 'Análise', subtitle: 'Estrutura e recursos.', detail: cleanText([result.info?.synopsis, ...(result.exegesis?.nuances || [])].filter(Boolean).join(' ')), icon: Search },
       { id: 'arquetipos', title: 'Arquétipos e Personagens', subtitle: 'Papéis e símbolos.', detail: cleanText(characters), icon: Users },
@@ -213,8 +227,10 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
       { id: 'leituras', title: 'Leituras Alternativas', subtitle: 'Outras perspectivas.', detail: cleanText([result.alternativeReadings?.psychological, result.alternativeReadings?.philosophical, result.alternativeReadings?.spiritual].filter(Boolean).join(' ')), icon: Target },
       { id: 'sintese', title: 'Síntese', subtitle: 'Conexões principais.', detail: cleanText([result.synthesis?.centralThesis, ...(result.synthesis?.arguments || []).map((a) => `${a.title}: ${a.paragraph}`), result.synthesis?.conclusion].filter(Boolean).join(' ')), icon: BookOpen },
       { id: 'visoes', title: 'Visões', subtitle: 'Percepções de 10 pensadores.', detail: cleanText(perspectives), icon: Landmark, fullWidth: true },
+      { id: 'top-resumo', title: 'Resumo da Obra', subtitle: 'Tese, sinopse e visão geral.', detail: topResumoDetail, icon: Sparkles },
+      { id: 'top-leitura', title: 'Leitura Crítica', subtitle: 'Nuances e profundidade.', detail: topLeituraDetail, icon: BookOpen },
     ];
-  }, [result]);
+  }, [result, overallRating]);
 
   const selected = useMemo(() => sections.find((s) => s.id === selectedSectionId) ?? sections[0], [sections, selectedSectionId]);
   const SelectedIcon = selected?.icon || Sparkles;
@@ -245,8 +261,40 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'mobile',
     []
   );
-  const nonVisionSections = useMemo(() => sections.filter((s) => s.id !== 'visoes'), [sections]);
+  const gridSections = useMemo(
+    () => sections.filter((s) => !s.id.startsWith('top-')),
+    [sections]
+  );
+  const nonVisionSections = useMemo(
+    () => gridSections.filter((s) => s.id !== 'visoes'),
+    [gridSections]
+  );
   const currentSectionIdx = nonVisionSections.findIndex((s) => s.id === selectedSectionId);
+
+  const openTopTabCard = (tabId: string) => {
+    setTopSectionId(tabId);
+    const targetMap: Record<string, string> = {
+      resumo: 'top-resumo',
+      essencia: 'essencia',
+      notas: 'valoracao',
+      leitura: 'top-leitura',
+    };
+    setSelectedSectionId(targetMap[tabId] || 'top-resumo');
+    setIsSectionOpen(true);
+    setSelectedThinkerIndex(null);
+  };
+
+  if (showFullDashboard) {
+    return (
+      <DecifraFullDashboard
+        result={result}
+        title={title}
+        imageUrl={dynamicImage || artistImage}
+        mediaType={mediaType}
+        onBack={() => setShowFullDashboard(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-full">
@@ -258,6 +306,16 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
               {title}
             </h2>
             <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+              <button
+                type="button"
+                onClick={() => setShowFullDashboard(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#D4B475] bg-[#FAF3E6] px-3 text-xs font-semibold text-[#8D621F] shadow-sm hover:bg-[#F3E6CE] transition-colors cursor-pointer"
+                aria-label="Abrir Dashboard Completo"
+                title="Abrir Dashboard Completo"
+              >
+                <LayoutDashboard size={15} strokeWidth={1.9} />
+                <span className="hidden sm:inline">Dashboard Completo</span>
+              </button>
               <button
                 type="button"
                 onClick={handleShareAnalysis}
@@ -282,101 +340,94 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
             <p className="text-right text-[11px] font-semibold text-[#8D621F] -mt-1">{shareFeedback}</p>
           )}
 
-          {/* 2. Gênero / Ano / Autor/Dir logo abaixo do nome */}
-          <section className={`grid grid-cols-1 ${!isSectionOpen && !isForceMobile ? 'md:grid-cols-12' : ''} gap-2`}>
-            <div className={`${!isSectionOpen && !isForceMobile ? 'md:col-span-7' : ''} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm flex flex-col justify-center`}>
-              <div className="space-y-0.5 text-[0.8rem] text-[#2C251F] leading-snug">
-                <p><strong>Gênero:</strong> {compactGenre} <span className="text-[#9A8B7A]">•</span> <strong>Ano:</strong> {result.info?.year || 'N/A'}</p>
-                <p className="break-words"><strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}</p>
-              </div>
-            </div>
-
-            {!isSectionOpen && (
-              <button 
-                onClick={() => {
-                  setSelectedSectionId('visoes');
-                  setIsSectionOpen(true);
-                  setSelectedThinkerIndex(null);
-                }}
-                className={`${!isForceMobile ? 'md:col-span-5' : ''} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm text-left transition-transform active:scale-[0.98] hover:border-[#C8871A]`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E8DCCB] bg-[#FAF4EA] text-[#9E650F]">
-                    <Landmark size={17} strokeWidth={1.8} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[1.02rem] serif font-semibold text-[#2C241D] leading-none">Visões Exegéticas</p>
-                    <p className="text-[0.72rem] text-[#5C4E41] mt-1 leading-tight">
-                      {result.perspectives?.length || 0} pensadores em 1ª pessoa
-                    </p>
-                  </div>
-                </div>
-              </button>
-            )}
-          </section>
-
-          {/* 3. Abas (Resumo, Essência, Notas, Leitura Crítica) logo abaixo de Gênero e Autor/Dir */}
-          <section className="grid grid-cols-4 rounded-[1.05rem] border border-[#E4D4C1] bg-[#FFFDF8] px-1 py-0.5 shadow-sm">
-            {[
-              { id: 'resumo', label: 'RESUMO DA OBRA', icon: Sparkles },
-              { id: 'essencia', label: 'ESSÊNCIA', icon: Landmark },
-              { id: 'notas', label: `NOTAS (${overallRating})`, icon: Star },
-              { id: 'leitura', label: 'LEITURA CRÍTICA', icon: BookOpen },
-            ].map((tab, idx) => {
-              const Icon = tab.icon;
-              const isActive = topSectionId === tab.id && !isSectionOpen;
-              return (
-                <button 
-                  key={tab.id} 
-                  onClick={() => {
-                    setTopSectionId(tab.id);
-                    if (isSectionOpen) setIsSectionOpen(false);
-                  }}
-                  className={`px-0.5 py-1 text-center transition-all ${idx < 3 ? 'border-r border-[#E7DACA]' : ''}`}
-                >
-                  <div className={`mb-0.5 flex flex-col items-center justify-center gap-0.5 text-[0.58rem] font-bold tracking-tight ${isActive ? 'text-[#2A2018]' : 'text-[#8A7763]'}`}>
-                    <Icon size={11} className={isActive ? 'text-[#C8871A]' : 'text-[#A56C1A]'} />
-                    <span className="leading-tight">{tab.label}</span>
-                  </div>
-                  {isActive ? <div className="mx-auto h-[2px] w-12 rounded-full bg-[#C8871A]" /> : <div className="h-[2px]" />}
-                </button>
-              );
-            })}
-          </section>
-
-          {/* 4. Card de Destaque + Pôster (minimizado automaticamente quando uma seção é aberta) */}
+          {/* 2. Gênero / Ano / Autor/Dir (minimizado quando uma seção é aberta) */}
           {!isSectionOpen && (
-            <section className="grid grid-cols-12 gap-2.5 items-stretch">
-              <div className="col-span-7 rounded-[1.25rem] border border-[#E4D4C1] bg-[#FFFDF8] p-3 shadow-sm flex flex-col justify-center min-h-[152px]">
-                <p className="text-[0.68rem] font-bold uppercase tracking-wider text-[#9E650F] mb-1">{topContent.label}</p>
-                <p className="text-[0.84rem] leading-relaxed text-[#3A2D1F] line-clamp-5">
-                  {topContent.text}
-                </p>
-              </div>
-              
-              <div className="col-span-5 min-h-[152px] sm:min-h-[180px] rounded-[1.25rem] overflow-hidden border border-[#E4D4C1] shadow-md relative bg-[#1A1410]">
-                {imageLoading && (
-                  <div className="absolute inset-0 bg-[#E9DFD2] animate-pulse flex items-center justify-center">
-                    <Sparkles size={24} className="text-[#C1B09F] opacity-50" />
+            <>
+              <section className="rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm">
+                <div className="space-y-0.5 text-[0.8rem] text-[#2C251F] leading-snug">
+                  <p><strong>Gênero:</strong> {compactGenre} <span className="text-[#9A8B7A]">•</span> <strong>Ano:</strong> {result.info?.year || 'N/A'}</p>
+                  <p className="break-words"><strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}</p>
+                </div>
+              </section>
+
+              {/* 3. Abas (Resumo, Essência, Notas, Leitura Crítica) logo abaixo de Gênero e Autor/Dir */}
+              <section className="grid grid-cols-4 rounded-[1.05rem] border border-[#E4D4C1] bg-[#FFFDF8] px-1 py-0.5 shadow-sm">
+                {[
+                  { id: 'resumo', label: 'RESUMO DA OBRA', icon: Sparkles },
+                  { id: 'essencia', label: 'ESSÊNCIA', icon: Landmark },
+                  { id: 'notas', label: `NOTAS (${overallRating})`, icon: Star },
+                  { id: 'leitura', label: 'LEITURA CRÍTICA', icon: BookOpen },
+                ].map((tab, idx) => {
+                  const Icon = tab.icon;
+                  const isActive = topSectionId === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => openTopTabCard(tab.id)}
+                      className={`px-0.5 py-1 text-center transition-all ${idx < 3 ? 'border-r border-[#E7DACA]' : ''}`}
+                    >
+                      <div className={`mb-0.5 flex flex-col items-center justify-center gap-0.5 text-[0.58rem] font-bold tracking-tight ${isActive ? 'text-[#2A2018]' : 'text-[#8A7763]'}`}>
+                        <Icon size={11} className={isActive ? 'text-[#C8871A]' : 'text-[#A56C1A]'} />
+                        <span className="leading-tight">{tab.label}</span>
+                      </div>
+                      {isActive ? <div className="mx-auto h-[2px] w-12 rounded-full bg-[#C8871A]" /> : <div className="h-[2px]" />}
+                    </button>
+                  );
+                })}
+              </section>
+
+              {/* 4. Card de Destaque + Pôster */}
+              <section className="grid grid-cols-12 gap-2.5 items-stretch">
+                <button
+                  type="button"
+                  onClick={() => openTopTabCard(topSectionId)}
+                  className="col-span-7 rounded-[1.25rem] border border-[#E4D4C1] bg-[#FFFDF8] p-3 shadow-sm flex flex-col justify-between text-left min-h-[152px] hover:border-[#C8871A] transition-colors"
+                >
+                  <div>
+                    <p className="text-[0.68rem] font-bold uppercase tracking-wider text-[#9E650F] mb-1">{topContent.label}</p>
+                    {topSectionId === 'notas' && result.ratings?.length ? (
+                      <div className="space-y-1">
+                        {result.ratings.slice(0, 3).map((r, i) => (
+                          <div key={i} className="flex items-center justify-between gap-2 text-[0.76rem] text-[#3A2D1F]">
+                            <span className="truncate">{r.criterion}</span>
+                            <span className="font-bold text-[#9E650F] shrink-0">{r.score}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[0.82rem] leading-relaxed text-[#3A2D1F] line-clamp-4">
+                        {topContent.text}
+                      </p>
+                    )}
                   </div>
-                )}
-                <img 
-                  src={dynamicImage || artistImage} 
-                  alt={`Poster de ${title}`} 
-                  className={`h-full w-full object-cover object-[50%_15%] transition-opacity duration-500 ${imageLoading ? 'opacity-0' : 'opacity-100'}`} 
-                  onLoad={() => setImageLoading(false)}
-                />
-              </div>
-            </section>
+                  <span className="text-[0.68rem] font-bold text-[#9E650F] mt-1.5">Ler completo ›</span>
+                </button>
+
+                <div className="col-span-5 min-h-[152px] sm:min-h-[180px] rounded-[1.25rem] overflow-hidden border border-[#E4D4C1] shadow-md relative bg-[#1A1410]">
+                  {imageLoading && (
+                    <div className="absolute inset-0 bg-[#E9DFD2] animate-pulse flex items-center justify-center">
+                      <Sparkles size={24} className="text-[#C1B09F] opacity-50" />
+                    </div>
+                  )}
+                  <img
+                    src={dynamicImage || artistImage}
+                    alt={`Poster de ${title}`}
+                    className={`h-full w-full object-cover object-[50%_15%] transition-opacity duration-500 ${imageLoading ? 'opacity-0' : 'opacity-100'}`}
+                    onLoad={() => setImageLoading(false)}
+                  />
+                </div>
+              </section>
+            </>
           )}
 
-          <div className="h-px w-full bg-[#D8C9B8] mt-1" />
+          <div className="h-px w-full bg-[#D8C9B8]" />
         </div>
 
-        <section className="rounded-[1.15rem] border border-[#DCCBB7] bg-[#EEE7DC] p-2.5 mt-1">
+        <section className="rounded-[1.15rem] border border-[#DCCBB7] bg-[#EEE7DC] p-2">
           {!isSectionOpen ? (
             <div className="grid grid-cols-2 gap-2 content-start">
-              {sections.map((section) => {
+              {gridSections.map((section) => {
                 const Icon = section.icon;
                 const isActive = selectedSectionId === section.id;
                 return (
@@ -407,24 +458,33 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
               })}
             </div>
             ) : selectedSectionId === 'visoes' ? (
-            <div className="rounded-[0.95rem] border border-[#DCCBB7] bg-[#FFFDF8] p-3 flex flex-col">
+            <div className="rounded-[0.95rem] border border-[#DCCBB7] bg-[#FFFDF8] p-2.5 flex flex-col">
               {selectedThinkerIndex === null ? (
                 <>
-                  <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="h-8 w-8 rounded-lg overflow-hidden border border-[#EADBC8] bg-[#1A1410] shrink-0">
+                        <img
+                          src={dynamicImage || artistImage}
+                          alt={title}
+                          className="h-full w-full object-cover object-[50%_15%]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 text-[#9E650F] min-w-0">
+                        <Landmark size={13} strokeWidth={1.9} className="shrink-0" />
+                        <span className="text-[0.68rem] font-bold uppercase tracking-[0.06em] leading-tight">10 Visões Exegéticas</span>
+                      </div>
+                    </div>
                     <button
                       onClick={() => setIsSectionOpen(false)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] px-3 text-[0.75rem] font-semibold text-[#5E4A35]"
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] px-2.5 text-[0.72rem] font-semibold text-[#5E4A35] shrink-0"
                     >
-                      <ArrowLeft size={13} />
+                      <ArrowLeft size={12} />
                       Voltar
                     </button>
-                    <div className="flex items-center gap-1.5 text-[#9E650F]">
-                      <Landmark size={13} strokeWidth={1.9} />
-                      <span className="text-[0.72rem] font-bold uppercase tracking-[0.08em]">10 Visões Exegéticas</span>
-                    </div>
                   </div>
 
-                  <div className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-2'} gap-2.5`}>
+                  <div className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-2'} gap-1.5`}>
                     {result.perspectives?.map((p, idx) => {
                       const meta = resolveThinkerMeta(p.name);
                       const axisText = p.subtitle || meta.defaultAxis || 'Visão Exegética';
@@ -432,9 +492,9 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                         <button
                           key={idx}
                           onClick={() => setSelectedThinkerIndex(idx)}
-                          className="flex items-center gap-3 rounded-[1.15rem] border border-[#EADBC8] bg-white p-3 text-left shadow-sm transition-all active:scale-[0.98] hover:border-[#C8871A] hover:bg-[#FFFBF5] min-h-[78px]"
+                          className="flex items-center gap-2.5 rounded-xl border border-[#EADBC8] bg-white px-2.5 py-1.5 text-left shadow-sm transition-all active:scale-[0.98] hover:border-[#C8871A] hover:bg-[#FFFBF5] min-h-[54px]"
                         >
-                          <div className="h-14 w-14 flex-none rounded-xl bg-[#F5E6D3] overflow-hidden shadow-sm border border-[#EADBC8]">
+                          <div className="h-10 w-10 flex-none rounded-lg bg-[#F5E6D3] overflow-hidden shadow-sm border border-[#EADBC8]">
                             <img
                               src={meta.portraitUrl}
                               alt={p.name}
@@ -446,10 +506,10 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <h5 className="serif font-bold text-[1.02rem] text-[#1F1A17] leading-tight">{p.name}</h5>
-                              <ChevronDown size={15} className="-rotate-90 text-[#9E650F] flex-none" />
+                              <h5 className="serif font-bold text-[0.95rem] text-[#1F1A17] leading-tight">{p.name}</h5>
+                              <ChevronDown size={14} className="-rotate-90 text-[#9E650F] flex-none" />
                             </div>
-                            <p className="text-[0.76rem] text-[#5C4E41] leading-snug line-clamp-2 mt-1 italic">{axisText}</p>
+                            <p className="text-[0.68rem] text-[#5C4E41] leading-snug line-clamp-1 mt-0.5 italic">{axisText}</p>
                           </div>
                         </button>
                       );
@@ -481,7 +541,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                       <h4 className="serif text-[1.25rem] font-bold leading-tight text-[#1F1A17] tracking-tight mb-0.5">
                         {result.perspectives?.[selectedThinkerIndex]?.name || 'Pensador'}
                       </h4>
-                      <p className="text-[0.68rem] font-bold text-[#9E650F] uppercase tracking-[0.06em] line-clamp-2">
+                      <p className="text-[0.66rem] font-bold text-[#9E650F] uppercase tracking-[0.06em] leading-snug">
                         {result.perspectives?.[selectedThinkerIndex]?.subtitle || 'Visão Exegética'}
                       </p>
                     </div>
@@ -566,64 +626,117 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
               )}
             </div>
           ) : (
-            <div className="rounded-[0.95rem] border border-[#DCCBB7] bg-[#FFFDF8] p-3.5 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
+            <div className="rounded-[0.95rem] border border-[#DCCBB7] bg-[#FFFDF8] p-2.5 flex flex-col gap-2.5">
+              {/* Cabeçalho estilo Platão com mini-banner do filme à esquerda, título no centro e Voltar à direita */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-xl bg-white p-0.5 shadow-md ring-1 ring-[#EADBC8] flex-none">
+                  <div className="h-full w-full rounded-lg overflow-hidden bg-[#1A1410]">
+                    <img
+                      src={dynamicImage || artistImage}
+                      alt={title}
+                      className="h-full w-full object-cover object-[50%_15%]"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-center flex-1 px-1 min-w-0">
+                  <h4 className="serif text-[1.06rem] sm:text-[1.22rem] font-bold leading-[1.15] text-[#1F1A17] tracking-tight mb-0.5 break-words">
+                    {selected.title}
+                  </h4>
+                  <p className="text-[0.62rem] sm:text-[0.66rem] font-bold text-[#9E650F] uppercase tracking-[0.06em] leading-[1.3] break-words">
+                    {selected.subtitle}
+                  </p>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setIsSectionOpen(false)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] px-3 text-[0.75rem] font-semibold text-[#5E4A35]"
+                  className="flex-none inline-flex h-7 items-center gap-1 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] px-2 text-[0.68rem] font-semibold text-[#5E4A35] mt-0.5"
                 >
-                  <ArrowLeft size={13} />
+                  <ArrowLeft size={11} />
                   Voltar
                 </button>
-                <div className="flex items-center gap-1.5 text-[#9E650F]">
-                  <Sparkles size={13} strokeWidth={1.9} />
-                  <span className="text-[0.72rem] font-bold uppercase tracking-[0.08em]">Resposta da seção</span>
-                </div>
               </div>
 
-              <div className="flex items-center gap-2.5 pb-1 border-b border-[#EFE5D8]">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E8DCCB] bg-[#FAF4EA] text-[#B87716]">
-                  <SelectedIcon size={17} strokeWidth={1.8} />
-                </span>
-                <div>
-                  <h4 className="serif text-[1.25rem] font-bold leading-tight text-[#1F1A17]">{selected.title}</h4>
-                  <p className="text-[0.76rem] text-[#6F6258]">{selected.subtitle}</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {detailBlocks.map((topic) => (
-                  <div key={topic.id} className="rounded-xl border border-[#EADBC8] bg-[#FFF9EF] p-3.5 shadow-[0_3px_10px_rgba(0,0,0,0.04)]">
-                    <p className="text-[0.72rem] font-bold uppercase tracking-[0.08em] text-[#9E650F] mb-1.5">{topic.title}</p>
-                    <p className="text-[0.94rem] leading-[1.68] text-[#332920]">{topic.text}</p>
+              {/* Corpo editorial unificado no mesmo estilo das Visões Exegéticas */}
+              <div className="rounded-[1.2rem] border border-[#EADBC8] bg-white p-3.5 shadow-inner space-y-4">
+                {selected.id === 'valoracao' && result.ratings?.length ? (
+                  <div className="space-y-3">
+                    {result.ratings.map((r, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-[#9E650F]">
+                            <div className="h-5 w-5 rounded-full bg-[#9E650F]/10 flex items-center justify-center">
+                              <Star size={11} strokeWidth={2.4} />
+                            </div>
+                            <h6 className="text-[0.72rem] font-black uppercase tracking-wider">{r.criterion}</h6>
+                          </div>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#FFF4DF] text-[#9E650F] border border-[#EADBC8]">
+                            {r.score}/10
+                          </span>
+                        </div>
+                        <p className="text-[0.88rem] leading-[1.6] text-[#3A3026] pl-3.5 border-l-2 border-[#9E650F]/25">
+                          {r.explanation}
+                        </p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                ) : (
+                  <>
+                    {detailBlocks[0] && (
+                      <div className="relative">
+                        <span className="float-left text-[3.1rem] leading-[0.72] font-serif text-[#9E650F] mr-2.5 mt-1 select-none opacity-85">
+                          {detailBlocks[0].text.charAt(0)}
+                        </span>
+                        <p className="text-[0.9rem] leading-[1.62] text-[#2F251C] font-medium">
+                          {detailBlocks[0].text.slice(1)}
+                        </p>
+                      </div>
+                    )}
 
-              {currentSectionIdx >= 0 && (
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EFE5D8]">
-                  <button
-                    type="button"
-                    disabled={currentSectionIdx === 0}
-                    onClick={() => setSelectedSectionId(nonVisionSections[currentSectionIdx - 1].id)}
-                    className="px-3 py-1.5 rounded-full border border-[#E5D6C5] bg-white text-xs font-semibold text-[#5E4A35] disabled:opacity-40"
-                  >
-                    ← Anterior
-                  </button>
-                  <span className="text-xs text-[#8A7763]">
-                    {currentSectionIdx + 1} / {nonVisionSections.length}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentSectionIdx === nonVisionSections.length - 1}
-                    onClick={() => setSelectedSectionId(nonVisionSections[currentSectionIdx + 1].id)}
-                    className="px-3 py-1.5 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] text-xs font-semibold text-[#8D621F] disabled:opacity-40"
-                  >
-                    Próxima →
-                  </button>
-                </div>
-              )}
+                    {detailBlocks.slice(1).map((topic, idx) => {
+                      const BlockIcon = idx === 0 ? BookOpen : Zap;
+                      return (
+                        <div key={topic.id} className="space-y-1.5 pt-2 border-t border-[#EADBC8]/45">
+                          <div className="flex items-center gap-2 text-[#9E650F]">
+                            <div className="h-5 w-5 rounded-full bg-[#9E650F]/10 flex items-center justify-center">
+                              <BlockIcon size={11} strokeWidth={2.4} />
+                            </div>
+                            <h6 className="text-[0.7rem] font-black uppercase tracking-widest">{topic.title}</h6>
+                          </div>
+                          <p className="text-[0.88rem] leading-[1.62] text-[#3A3026] pl-3.5 border-l-2 border-[#9E650F]/25">
+                            {topic.text}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+
+                {currentSectionIdx >= 0 && (
+                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#EFE5D8]">
+                    <button
+                      type="button"
+                      disabled={currentSectionIdx === 0}
+                      onClick={() => setSelectedSectionId(nonVisionSections[currentSectionIdx - 1].id)}
+                      className="px-3 py-1 rounded-full border border-[#E5D6C5] bg-[#FAF7F2] text-xs font-semibold text-[#5E4A35] disabled:opacity-40"
+                    >
+                      ← Anterior
+                    </button>
+                    <span className="text-xs font-medium text-[#8A7763]">
+                      {currentSectionIdx + 1} / {nonVisionSections.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={currentSectionIdx === nonVisionSections.length - 1}
+                      onClick={() => setSelectedSectionId(nonVisionSections[currentSectionIdx + 1].id)}
+                      className="px-3 py-1 rounded-full border border-[#E5D6C5] bg-[#FFF8EC] text-xs font-semibold text-[#8D621F] disabled:opacity-40"
+                    >
+                      Próxima →
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>

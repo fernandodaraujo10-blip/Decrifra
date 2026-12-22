@@ -39,3 +39,44 @@ h4,
   border-color: #4f4337 !important;
 }
 
+.font-typewriter {
+  font-family: 'Special Elite', 'Crimson Pro', Georgia, serif;
+}
+
+.font-handwriting {
+  font-family: 'Caveat', 'Crimson Pro', cursive;
+}
+
+.ruled-notebook {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 31px,
+    #D9CEBC 31px,
+    #D9CEBC 32px
+  );
+  line-height: 32px;
+}
+
+@media print {
+  header,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  #root {
+    background: #F4EFE6 !important;
+    color: #1F1A17 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .full-dashboard-overlay {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+}
+

@@ -1,8 +1,8 @@
 {
-  "packageId": "com.decifra.app",
+  "packageId": "com.fertaisetech.decifradavinci",
   "host": "decifra-premium.web.app",
-  "name": "Decifra",
-  "launcherName": "Decifra",
+  "name": "Decifra Da Vinci",
+  "launcherName": "Decifra Da Vinci",
   "display": "standalone",
   "themeColor": "#050505",
   "themeColorDark": "#050505",
