@@ -241,6 +241,10 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
     }));
   }, [selected]);
 
+  const isForceMobile = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'mobile',
+    []
+  );
   const nonVisionSections = useMemo(() => sections.filter((s) => s.id !== 'visoes'), [sections]);
   const currentSectionIdx = nonVisionSections.findIndex((s) => s.id === selectedSectionId);
 
@@ -323,8 +327,8 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
             })}
           </section>
 
-          <section className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div className="sm:col-span-7 rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm flex flex-col justify-center">
+          <section className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-12'} gap-2`}>
+            <div className={`${isForceMobile ? '' : 'md:col-span-7'} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm flex flex-col justify-center`}>
               <div className="space-y-1 text-[0.82rem] text-[#2C251F] leading-snug">
                 <p><strong>Gênero:</strong> {compactGenre} <span className="text-[#9A8B7A]">•</span> <strong>Ano:</strong> {result.info?.year || 'N/A'}</p>
                 <p className="break-words"><strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}</p>
@@ -337,7 +341,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                 setIsSectionOpen(true);
                 setSelectedThinkerIndex(null);
               }}
-              className="sm:col-span-5 rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm text-left transition-transform active:scale-[0.98] hover:border-[#C8871A]"
+              className={`${isForceMobile ? '' : 'md:col-span-5'} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm text-left transition-transform active:scale-[0.98] hover:border-[#C8871A]`}
             >
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8DCCB] bg-[#FAF4EA] text-[#9E650F]">
@@ -407,7 +411,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-2'} gap-2.5`}>
                     {result.perspectives?.map((p, idx) => {
                       const meta = resolveThinkerMeta(p.name);
                       const axisText = p.subtitle || meta.defaultAxis || 'Visão Exegética';
