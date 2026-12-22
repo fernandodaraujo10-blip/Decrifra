@@ -251,57 +251,71 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
   return (
     <div className="min-h-full">
       <div className="flex flex-col gap-3">
-        <div className="flex-none space-y-3">
-          {/* Topo Editorial: Ações compactas + Título completo sem corte */}
-          <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-end gap-2">
+        <div className="flex-none space-y-2.5">
+          {/* 1. Topo: Nome da obra + botões compactos (somente ícones) */}
+          <div className="flex items-start justify-between gap-2 pt-1">
+            <h2 className="flex-1 min-w-0 serif text-[1.75rem] sm:text-[2.1rem] leading-[1.08] text-[#1F1A17] font-semibold break-words">
+              {title}
+            </h2>
+            <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
               <button
                 type="button"
                 onClick={handleShareAnalysis}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4D4C1] bg-[#FFFDF8] px-3 text-[0.78rem] font-semibold text-[#8D621F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E4D4C1] bg-[#FFFDF8] text-[#8D621F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
                 aria-label="Compartilhar análise"
+                title={shareFeedback || 'Compartilhar'}
               >
-                <Share2 size={13} strokeWidth={1.9} />
-                {shareFeedback || 'Compartilhar'}
+                <Share2 size={16} strokeWidth={1.9} />
               </button>
               <button
                 type="button"
                 onClick={onNewSearch}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#E4D4C1] bg-[#FFFDF8] px-3 text-[0.8rem] font-semibold text-[#3A2D1F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E4D4C1] bg-[#FFFDF8] text-[#3A2D1F] shadow-sm hover:bg-[#FAF3E6] transition-colors"
+                aria-label="Nova busca"
+                title="Nova busca"
               >
-                <Search size={14} strokeWidth={1.9} />
-                Nova busca
+                <Search size={16} strokeWidth={1.9} />
               </button>
             </div>
-            <h2 className="serif text-[1.9rem] sm:text-[2.2rem] leading-[1.08] text-[#1F1A17] font-semibold break-words">
-              {title}
-            </h2>
           </div>
+          {shareFeedback && (
+            <p className="text-right text-[11px] font-semibold text-[#8D621F] -mt-1">{shareFeedback}</p>
+          )}
 
-          {/* Card de Destaque + Pôster com enquadramento superior (não corta rostos/cabeças) */}
-          <section className="grid grid-cols-12 gap-2.5 items-stretch">
-            <div className="col-span-7 rounded-[1.25rem] border border-[#E4D4C1] bg-[#FFFDF8] p-3 shadow-sm flex flex-col justify-center min-h-[152px]">
-              <p className="text-[0.68rem] font-bold uppercase tracking-wider text-[#9E650F] mb-1">{topContent.label}</p>
-              <p className="text-[0.84rem] leading-relaxed text-[#3A2D1F] line-clamp-5">
-                {topContent.text}
-              </p>
+          {/* 2. Gênero / Ano / Autor/Dir logo abaixo do nome */}
+          <section className={`grid grid-cols-1 ${!isSectionOpen && !isForceMobile ? 'md:grid-cols-12' : ''} gap-2`}>
+            <div className={`${!isSectionOpen && !isForceMobile ? 'md:col-span-7' : ''} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm flex flex-col justify-center`}>
+              <div className="space-y-0.5 text-[0.8rem] text-[#2C251F] leading-snug">
+                <p><strong>Gênero:</strong> {compactGenre} <span className="text-[#9A8B7A]">•</span> <strong>Ano:</strong> {result.info?.year || 'N/A'}</p>
+                <p className="break-words"><strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}</p>
+              </div>
             </div>
-            
-            <div className="col-span-5 min-h-[152px] sm:min-h-[180px] rounded-[1.25rem] overflow-hidden border border-[#E4D4C1] shadow-md relative bg-[#1A1410]">
-              {imageLoading && (
-                <div className="absolute inset-0 bg-[#E9DFD2] animate-pulse flex items-center justify-center">
-                  <Sparkles size={24} className="text-[#C1B09F] opacity-50" />
+
+            {!isSectionOpen && (
+              <button 
+                onClick={() => {
+                  setSelectedSectionId('visoes');
+                  setIsSectionOpen(true);
+                  setSelectedThinkerIndex(null);
+                }}
+                className={`${!isForceMobile ? 'md:col-span-5' : ''} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm text-left transition-transform active:scale-[0.98] hover:border-[#C8871A]`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E8DCCB] bg-[#FAF4EA] text-[#9E650F]">
+                    <Landmark size={17} strokeWidth={1.8} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[1.02rem] serif font-semibold text-[#2C241D] leading-none">Visões Exegéticas</p>
+                    <p className="text-[0.72rem] text-[#5C4E41] mt-1 leading-tight">
+                      {result.perspectives?.length || 0} pensadores em 1ª pessoa
+                    </p>
+                  </div>
                 </div>
-              )}
-              <img 
-                src={dynamicImage || artistImage} 
-                alt={`Poster de ${title}`} 
-                className={`h-full w-full object-cover object-[50%_15%] transition-opacity duration-500 ${imageLoading ? 'opacity-0' : 'opacity-100'}`} 
-                onLoad={() => setImageLoading(false)}
-              />
-            </div>
+              </button>
+            )}
           </section>
 
+          {/* 3. Abas (Resumo, Essência, Notas, Leitura Crítica) logo abaixo de Gênero e Autor/Dir */}
           <section className="grid grid-cols-4 rounded-[1.05rem] border border-[#E4D4C1] bg-[#FFFDF8] px-1 py-0.5 shadow-sm">
             {[
               { id: 'resumo', label: 'RESUMO DA OBRA', icon: Sparkles },
@@ -310,11 +324,14 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
               { id: 'leitura', label: 'LEITURA CRÍTICA', icon: BookOpen },
             ].map((tab, idx) => {
               const Icon = tab.icon;
-              const isActive = topSectionId === tab.id;
+              const isActive = topSectionId === tab.id && !isSectionOpen;
               return (
                 <button 
                   key={tab.id} 
-                  onClick={() => setTopSectionId(tab.id)}
+                  onClick={() => {
+                    setTopSectionId(tab.id);
+                    if (isSectionOpen) setIsSectionOpen(false);
+                  }}
                   className={`px-0.5 py-1 text-center transition-all ${idx < 3 ? 'border-r border-[#E7DACA]' : ''}`}
                 >
                   <div className={`mb-0.5 flex flex-col items-center justify-center gap-0.5 text-[0.58rem] font-bold tracking-tight ${isActive ? 'text-[#2A2018]' : 'text-[#8A7763]'}`}>
@@ -327,35 +344,31 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
             })}
           </section>
 
-          <section className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-12'} gap-2`}>
-            <div className={`${isForceMobile ? '' : 'md:col-span-7'} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm flex flex-col justify-center`}>
-              <div className="space-y-1 text-[0.82rem] text-[#2C251F] leading-snug">
-                <p><strong>Gênero:</strong> {compactGenre} <span className="text-[#9A8B7A]">•</span> <strong>Ano:</strong> {result.info?.year || 'N/A'}</p>
-                <p className="break-words"><strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}</p>
+          {/* 4. Card de Destaque + Pôster (minimizado automaticamente quando uma seção é aberta) */}
+          {!isSectionOpen && (
+            <section className="grid grid-cols-12 gap-2.5 items-stretch">
+              <div className="col-span-7 rounded-[1.25rem] border border-[#E4D4C1] bg-[#FFFDF8] p-3 shadow-sm flex flex-col justify-center min-h-[152px]">
+                <p className="text-[0.68rem] font-bold uppercase tracking-wider text-[#9E650F] mb-1">{topContent.label}</p>
+                <p className="text-[0.84rem] leading-relaxed text-[#3A2D1F] line-clamp-5">
+                  {topContent.text}
+                </p>
               </div>
-            </div>
-
-            <button 
-              onClick={() => {
-                setSelectedSectionId('visoes');
-                setIsSectionOpen(true);
-                setSelectedThinkerIndex(null);
-              }}
-              className={`${isForceMobile ? '' : 'md:col-span-5'} rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm text-left transition-transform active:scale-[0.98] hover:border-[#C8871A]`}
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8DCCB] bg-[#FAF4EA] text-[#9E650F]">
-                  <Landmark size={18} strokeWidth={1.8} />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[1.05rem] serif font-semibold text-[#2C241D] leading-none">Visões Exegéticas</p>
-                  <p className="text-[0.72rem] text-[#5C4E41] mt-1 leading-tight">
-                    {result.perspectives?.length || 0} pensadores em 1ª pessoa
-                  </p>
-                </div>
+              
+              <div className="col-span-5 min-h-[152px] sm:min-h-[180px] rounded-[1.25rem] overflow-hidden border border-[#E4D4C1] shadow-md relative bg-[#1A1410]">
+                {imageLoading && (
+                  <div className="absolute inset-0 bg-[#E9DFD2] animate-pulse flex items-center justify-center">
+                    <Sparkles size={24} className="text-[#C1B09F] opacity-50" />
+                  </div>
+                )}
+                <img 
+                  src={dynamicImage || artistImage} 
+                  alt={`Poster de ${title}`} 
+                  className={`h-full w-full object-cover object-[50%_15%] transition-opacity duration-500 ${imageLoading ? 'opacity-0' : 'opacity-100'}`} 
+                  onLoad={() => setImageLoading(false)}
+                />
               </div>
-            </button>
-          </section>
+            </section>
+          )}
 
           <div className="h-px w-full bg-[#D8C9B8] mt-1" />
         </div>

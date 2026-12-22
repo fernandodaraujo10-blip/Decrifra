@@ -69,3 +69,16 @@ export async function checkUserPlan(): Promise<'free' | 'premium'> {
   const data = res.data as { plan?: string };
   return data?.plan === 'premium' ? 'premium' : 'free';
 }
+
+export async function deleteUserAccount(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('Faça login antes de excluir sua conta.');
+  }
+  const call = httpsCallable(functions, 'deleteAccount');
+  await call({});
+  try {
+    await signOut(auth);
+  } catch {
+    // Sessão já invalidada após remoção no Firebase Auth
+  }
+}

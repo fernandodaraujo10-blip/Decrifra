@@ -40,10 +40,16 @@ import { UnifiedSearchResult } from './src/core/types';
 import { LoginModal } from './src/components/LoginModal';
 import {
   checkUserPlan,
+  deleteUserAccount,
   logoutUser,
   startMercadoPagoCheckout,
   subscribeToAuthState,
 } from './src/services/authAndBilling';
+import {
+  confirmPlayPurchase,
+  isRunningInTwa,
+  startPlayStorePurchase,
+} from './src/services/playBilling';
 import {
   loadUserProgressFromCloud,
   saveUserProgressToCloud,
@@ -867,6 +873,8 @@ const App: React.FC = () => {
   const [language, setLanguage] = useState('Português (Brasil)');
   const [restorePurchasesState, setRestorePurchasesState] = useState<PurchaseState>('idle');
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const musicSearchRequestId = useRef(0);
@@ -1226,6 +1234,18 @@ const App: React.FC = () => {
     setPurchaseState('processingPayment');
     setPurchaseError(null);
     try {
+      // No app Android instalado pela Google Play (TWA), usa obrigatoriamente Google Play Billing
+      if (isRunningInTwa()) {
+        const { sku, purchaseToken } = await startPlayStorePurchase(selectedPlanData.planId);
+        const plan = await confirmPlayPurchase(sku, purchaseToken);
+        setUserPlan(plan);
+        localStorage.setItem('cine_exegese_plan', plan);
+        setPurchaseState('success');
+        setToast('Assinatura Google Play confirmada! Bem-vindo ao Decifra Premium.');
+        return;
+      }
+
+      // Na Web (Desktop e navegador Mobile), continua usando Mercado Pago normalmente
       const checkout = await startMercadoPagoCheckout(selectedPlanData.planId);
       const checkoutUrl = checkout.checkoutUrl || checkout.initPoint || checkout.sandboxInitPoint;
       if (checkoutUrl) {
@@ -1236,7 +1256,12 @@ const App: React.FC = () => {
       setPurchaseError('Link de pagamento indisponível no momento.');
     } catch (err: any) {
       setPurchaseState('error');
-      setPurchaseError(err?.message || 'Não foi possível iniciar o pagamento no Mercado Pago agora.');
+      setPurchaseError(
+        err?.message ||
+          (isRunningInTwa()
+            ? 'Não foi possível concluir a assinatura na Google Play agora.'
+            : 'Não foi possível iniciar o pagamento no Mercado Pago agora.')
+      );
     }
   };
 
@@ -1761,13 +1786,22 @@ const App: React.FC = () => {
             <p>Plano: {userPlan.toUpperCase()}</p>
             <p>Status da assinatura: {userPlan === 'free' ? 'Inativo' : 'Ativo'}</p>
             <div className="flex gap-2">
-              <button onClick={() => setShowAccountModal(false)} className="flex-1 py-2 border rounded-lg">Fechar</button>
+              <button
+                onClick={() => {
+                  setConfirmDeleteAccount(false);
+                  setShowAccountModal(false);
+                }}
+                className="flex-1 py-2 border rounded-lg"
+              >
+                Fechar
+              </button>
               {isLoggedIn ? (
                 <button
                   onClick={async () => {
                     await logoutUser();
                     setUserPlan('free');
                     localStorage.setItem('cine_exegese_plan', 'free');
+                    setConfirmDeleteAccount(false);
                     setShowAccountModal(false);
                     setToast('Logout realizado.');
                   }}
@@ -1787,15 +1821,97 @@ const App: React.FC = () => {
                 </button>
               )}
             </div>
+            {isLoggedIn && (
+              <div className="pt-3 border-t border-[#E6DFD3] space-y-2">
+                {!confirmDeleteAccount ? (
+                  <button
+                    onClick={() => setConfirmDeleteAccount(true)}
+                    className="w-full py-2 text-sm text-red-700 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+                  >
+                    Excluir minha conta e dados
+                  </button>
+                ) : (
+                  <div className="rounded-xl bg-red-50 border border-red-200 p-3 space-y-2">
+                    <p className="text-xs text-red-900">
+                      Esta ação é irreversível e apagará sua conta e todo o histórico de interpretações imediatamente.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        disabled={deletingAccount}
+                        onClick={() => setConfirmDeleteAccount(false)}
+                        className="flex-1 py-1.5 text-xs border border-red-300 text-red-900 rounded-lg bg-white"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        disabled={deletingAccount}
+                        onClick={async () => {
+                          setDeletingAccount(true);
+                          try {
+                            await deleteUserAccount();
+                            localStorage.clear();
+                            setUserPlan('free');
+                            setConfirmDeleteAccount(false);
+                            setShowAccountModal(false);
+                            setToast('Conta e dados excluídos com sucesso.');
+                          } catch (err: any) {
+                            setToast(err?.message || 'Erro ao excluir conta. Tente novamente.');
+                          } finally {
+                            setDeletingAccount(false);
+                          }
+                        }}
+                        className="flex-1 py-1.5 text-xs bg-red-700 text-white font-semibold rounded-lg disabled:opacity-50"
+                      >
+                        {deletingAccount ? 'Excluindo...' : 'Confirmar exclusão'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {showPrivacyModal && (
         <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-2xl bg-white p-5 space-y-3">
-            <p className="text-2xl serif text-[#2A2119]">Privacidade</p>
-            <p className="text-sm text-[#5F5449]">Gerencie consentimentos, termos de uso e política de dados do app Decifra.</p>
+          <div className="max-w-md w-full rounded-2xl bg-white text-[#2A2119] p-5 space-y-3">
+            <p className="text-2xl serif text-[#2A2119]">Privacidade e Termos</p>
+            <p className="text-sm text-[#5F5449]">
+              Consulte nossos documentos oficiais, solicite exclusão de dados ou reporte conteúdo gerado pela IA.
+            </p>
+            <div className="flex flex-col gap-2 text-sm">
+              <a
+                href="/politica-de-privacidade.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-lg border border-[#DED7CB] text-[#2A2119] hover:bg-[#F7F3EC] text-center font-medium"
+              >
+                Política de Privacidade
+              </a>
+              <a
+                href="/termos-de-uso.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-lg border border-[#DED7CB] text-[#2A2119] hover:bg-[#F7F3EC] text-center font-medium"
+              >
+                Termos de Uso
+              </a>
+              <a
+                href="/excluir-conta.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 px-3 rounded-lg border border-[#DED7CB] text-[#2A2119] hover:bg-[#F7F3EC] text-center font-medium"
+              >
+                Exclusão de Conta e Dados
+              </a>
+              <a
+                href="mailto:familiaaraujoft@gmail.com?subject=Reportar%20conte%C3%BAdo%20gerado%20por%20IA%20%E2%80%94%20Decifra"
+                className="w-full py-2.5 px-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-center font-medium"
+              >
+                Reportar conteúdo gerado por IA
+              </a>
+            </div>
             <button onClick={() => setShowPrivacyModal(false)} className="w-full py-2 border rounded-lg">Fechar</button>
           </div>
         </div>

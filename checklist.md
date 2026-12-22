@@ -36,3 +36,19 @@
 - [x] **Correção**: Atualizado `MODEL_CANDIDATES` no backend para usar `gemini-1.5-flash` como primário.
 - [x] **Melhoria UI**: Ajustada animação de carregamento no `App.tsx` para progresso assintótico (fica mais lento após 90%, mas nunca para totalmente), eliminando a percepção de travamento.
 - [x] **Análise**: Confirmado que a densidade do JSON solicitado (10 pensadores + ensaio profundo) exige naturalmente ~30-40s de processamento da IA.
+
+## [2026-12-22] Preparação para Google Play Store (TWA — "Decifra")
+
+- [x] Diagnóstico completo PWA/TWA, domínio ativo (`decifra-premium.web.app`) e políticas da Google Play
+- [x] Gerar ícones dedicados (`public/icons/icon-192.png`, `icon-512.png` e `icon-maskable-512.png`) e atualizar `public/manifest.json`
+- [x] Criar página pública `public/excluir-conta.html` e atualizar links em `politica-de-privacidade.html` e `termos-de-uso.html`
+- [x] Implementar Cloud Function `deleteAccount` (Firestore recursiveDelete + Firebase Auth) e helper `deleteUserAccount()` em `src/services/authAndBilling.ts`
+- [x] Criar camada TWA / Google Play Billing (`src/services/playBilling.ts`) usando Digital Goods API + Payment Request API
+- [x] Configurar `android-twa/twa-manifest.json` (nome `Decifra`, `com.decifra.app`, Play Billing habilitado), `android-twa/README.md` e proteger keystores/builds no `.gitignore`
+- [x] Adequar `termos-de-uso.html` e `politica-de-privacidade.html` às exigências da Google Play (faturamento duplo Mercado Pago + Google Play Billing, política de IA generativa, idade mínima 13+, canal de denúncia e exclusão de conta)
+- [x] Implementar Cloud Function `verifyPlayPurchase` (validação Google Play Developer API + `acknowledge` automático)
+- [x] Conectar botão "Excluir minha conta" (com confirmação em 2 etapas), links legais/denúncia de IA e checkout híbrido (Mercado Pago na Web/Mobile + Play Billing no TWA) no `App.tsx`
+- [x] Criar guia pronto de preenchimento do Google Play Console (`android-twa/PLAY_STORE_CHECKLIST.md`)
+- [ ] Fazer `firebase deploy` (Hosting + Functions) para publicar todas as adequações
+- [ ] Gerar `android.keystore` e compilar `app-release-bundle.aab` via Bubblewrap em `android-twa/`
+- [ ] Abrir Google Play Console, cadastrar o app/assinaturas, colar o SHA-256 do Play App Signing em `assetlinks.json`, configurar `PLAY_SERVICE_ACCOUNT_JSON` e iniciar Teste Fechado (14 dias)

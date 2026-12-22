@@ -27,3 +27,12 @@ functions/.env*
 *.njsproj
 *.sln
 *.sw?
+
+# Android TWA / Play Store (nunca versionar chaves de assinatura ou binários)
+*.keystore
+*.jks
+*.aab
+*.apk
+android-twa/.gradle/
+android-twa/build/
+android-twa/app/build/

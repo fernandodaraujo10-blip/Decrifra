@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow" />
   <title>Política de Privacidade — Decifra</title>
-  <meta name="description" content="Política de Privacidade do aplicativo Decifra. Saiba como seus dados são coletados, usados e protegidos conforme a LGPD." />
+  <meta name="description" content="Política de Privacidade do aplicativo Decifra. Saiba como seus dados são coletados, usados, protegidos e excluídos conforme a LGPD e as políticas da Google Play." />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       background: #050505;
       color: #f0e6d3;
@@ -18,12 +17,7 @@
       min-height: 100vh;
       padding: 40px 24px 80px;
     }
-
-    .container {
-      max-width: 680px;
-      margin: 0 auto;
-    }
-
+    .container { max-width: 680px; margin: 0 auto; }
     .btn-back {
       display: inline-block;
       background: #D5A54A;
@@ -37,62 +31,26 @@
       transition: opacity 0.2s ease;
     }
     .btn-back:hover { opacity: 0.85; }
-
-    h1 {
-      color: #D5A54A;
-      font-size: 1.85rem;
-      font-weight: 800;
-      margin-bottom: 8px;
-      line-height: 1.25;
-    }
-
-    .updated {
-      font-size: 13px;
-      color: #a09080;
-      margin-bottom: 40px;
-    }
-
-    h2 {
-      color: #D5A54A;
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin-top: 36px;
-      margin-bottom: 10px;
-    }
-
+    h1 { color: #D5A54A; font-size: 1.85rem; font-weight: 800; margin-bottom: 8px; line-height: 1.25; }
+    .updated { font-size: 13px; color: #a09080; margin-bottom: 40px; }
+    h2 { color: #D5A54A; font-size: 1.1rem; font-weight: 700; margin-top: 36px; margin-bottom: 10px; }
     p { margin-bottom: 14px; color: #f0e6d3; }
-
-    ul {
-      padding-left: 20px;
-      margin-bottom: 14px;
-    }
+    ul { padding-left: 20px; margin-bottom: 14px; }
     ul li { margin-bottom: 6px; color: #f0e6d3; }
-
     a { color: #D5A54A; text-decoration: underline; }
-
-    .divider {
-      border: none;
-      border-top: 1px solid #1e1a14;
-      margin: 32px 0;
-    }
-
-    footer {
-      margin-top: 60px;
-      font-size: 13px;
-      color: #a09080;
-      text-align: center;
-    }
+    .divider { border: none; border-top: 1px solid #1e1a14; margin: 32px 0; }
+    footer { margin-top: 60px; font-size: 13px; color: #a09080; text-align: center; }
   </style>
 </head>
 <body>
   <div class="container">
 
-    <a href="https://decifra.app" class="btn-back">← Voltar ao Decifra</a>
+    <a href="https://decifra-premium.web.app/" class="btn-back">← Voltar ao Decifra</a>
 
     <h1>Política de Privacidade</h1>
-    <p class="updated">Última atualização: 28 de abril de 2026</p>
+    <p class="updated">Última atualização: 22 de dezembro de 2026</p>
 
-    <p>Esta Política de Privacidade descreve como o <strong>Decifra</strong> coleta, utiliza e protege suas informações pessoais, em conformidade com a <strong>Lei Geral de Proteção de Dados — LGPD (Lei nº 13.709/2018)</strong>.</p>
+    <p>Esta Política de Privacidade descreve como o aplicativo <strong>Decifra</strong> coleta, utiliza, protege e exclui suas informações pessoais, em conformidade com a <strong>Lei Geral de Proteção de Dados — LGPD (Lei nº 13.709/2018)</strong> e as políticas de privacidade da <strong>Google Play Store</strong>.</p>
 
     <hr class="divider" />
 
@@ -100,65 +58,58 @@
     <p>
       <strong>Fernando Araújo Ferreira Taise</strong><br />
       E-mail: <a href="mailto:familiaaraujoft@gmail.com">familiaaraujoft@gmail.com</a><br />
-      Site: <a href="https://decifra.app" target="_blank" rel="noopener">https://decifra.app</a>
+      Site: <a href="https://decifra-premium.web.app/" target="_blank" rel="noopener">https://decifra-premium.web.app</a>
     </p>
 
     <h2>2. Dados Coletados</h2>
     <p>Coletamos apenas o mínimo necessário para o funcionamento do aplicativo:</p>
     <ul>
-      <li><strong>Nome e e-mail</strong> — obtidos via autenticação pelo Google (Google Auth).</li>
-      <li><strong>Histórico de interpretações</strong> — textos, filmes, livros ou músicas que você analisou dentro do Decifra.</li>
+      <li><strong>Nome, e-mail e ID de usuário</strong> — obtidos via login com Google ou cadastro por e-mail e senha (Firebase Authentication).</li>
+      <li><strong>Histórico de interpretações</strong> — títulos de filmes, séries, livros e músicas consultados por você, salvos no Cloud Firestore para sincronização entre celular e desktop.</li>
+      <li><strong>Status da assinatura e identificadores de transação</strong> — registro de ativação do plano Premium (via Google Play Billing no app Android ou Mercado Pago na Web).</li>
+      <li><strong>Métricas agregadas de uso</strong> — dados técnicos anônimos de desempenho via Firebase Analytics (sem anúncios de terceiros).</li>
     </ul>
 
     <h2>3. Finalidade do Uso</h2>
-    <p>Seus dados são utilizados exclusivamente para:</p>
     <ul>
-      <li>Identificar e autenticar você no aplicativo.</li>
-      <li>Armazenar e exibir seu histórico pessoal de interpretações.</li>
-      <li>Gerenciar seu plano de assinatura.</li>
+      <li>Autenticar sua conta e sincronizar seu histórico entre Desktop e Android.</li>
+      <li>Processar suas consultas culturais utilizando inteligência artificial.</li>
+      <li>Validar e gerenciar o acesso ao plano Premium.</li>
+      <li>Garantir segurança, prevenção a fraudes e estabilidade do aplicativo.</li>
     </ul>
 
     <h2>4. Compartilhamento com Terceiros</h2>
-    <p>Para oferecer o serviço, utilizamos os seguintes provedores externos, cada qual com sua própria política de privacidade:</p>
+    <p>Não vendemos seus dados pessoais nem os compartilhamos para publicidade direcionada. Utilizamos apenas provedores essenciais para operar o serviço:</p>
     <ul>
-      <li><strong>Firebase / Google</strong> — autenticação e banco de dados.</li>
-      <li><strong>Gemini API (Google)</strong> — processamento de inteligência artificial.</li>
-      <li><strong>TMDB (The Movie Database)</strong> — metadados de filmes e séries.</li>
-      <li><strong>OMDb API</strong> — informações complementares de filmes.</li>
-      <li><strong>Mercado Pago</strong> — processamento de pagamentos.</li>
+      <li><strong>Google Firebase (Auth, Firestore, Functions, Hosting e Analytics)</strong> — infraestrutura, autenticação e banco de dados.</li>
+      <li><strong>Google Gemini API</strong> — processamento das interpretações por inteligência artificial.</li>
+      <li><strong>Google Play Billing</strong> — processamento de assinaturas no aplicativo Android distribuído pela Google Play Store.</li>
+      <li><strong>Mercado Pago</strong> — processamento de pagamentos realizados na versão Web (Desktop e navegador Mobile).</li>
+      <li><strong>TMDB e OMDb API</strong> — metadados públicos de filmes e séries.</li>
     </ul>
-    <p>Não vendemos nem cedemos seus dados a terceiros para fins de marketing.</p>
 
     <h2>5. Pagamentos</h2>
-    <p>As transações financeiras são integralmente processadas pelo <strong>Mercado Pago</strong>. O Decifra <strong>não armazena</strong> dados de cartão de crédito, débito ou qualquer outro instrumento de pagamento.</p>
+    <p>O Decifra <strong>não coleta nem armazena</strong> números de cartão de crédito, débito ou dados bancários. Toda transação financeira é processada diretamente pelo <strong>Google Play Billing</strong> (no app Android) ou pelo <strong>Mercado Pago</strong> (na Web).</p>
 
-    <h2>6. Retenção de Dados</h2>
-    <p>Seus dados são mantidos enquanto sua conta estiver ativa. Após uma solicitação de exclusão, os dados serão removidos em até <strong>30 dias corridos</strong>.</p>
+    <h2>6. Segurança e Criptografia</h2>
+    <p>Todos os dados trafegam criptografados em trânsito via <strong>HTTPS/TLS</strong> e são armazenados com controle de acesso autenticado no Google Cloud / Firebase.</p>
 
-    <h2>7. Seus Direitos (LGPD)</h2>
-    <p>Conforme a LGPD, você tem direito a:</p>
-    <ul>
-      <li><strong>Acesso</strong> — saber quais dados temos sobre você.</li>
-      <li><strong>Correção</strong> — solicitar a atualização de dados incorretos.</li>
-      <li><strong>Portabilidade</strong> — receber seus dados em formato estruturado.</li>
-      <li><strong>Exclusão</strong> — solicitar a remoção de seus dados.</li>
-      <li><strong>Revogação do consentimento</strong> — cancelar o uso de seus dados a qualquer momento.</li>
-    </ul>
-    <p>Para exercer qualquer desses direitos, envie um e-mail para <a href="mailto:familiaaraujoft@gmail.com">familiaaraujoft@gmail.com</a>.</p>
+    <h2>7. Crianças e Adolescentes</h2>
+    <p>O Decifra não é direcionado a menores de 13 anos e não coleta intencionalmente dados de crianças. Caso identifique uso indevido por menor, entre em contato pelo e-mail acima para remoção imediata.</p>
 
-    <h2>8. Cookies e Armazenamento Local</h2>
-    <p>Podemos utilizar armazenamento local no navegador (<em>localStorage</em>) para manter sua sessão ativa e preferências de uso. Nenhum cookie de rastreamento ou publicidade é utilizado.</p>
+    <h2>8. Retenção e Exclusão de Conta (LGPD e Google Play)</h2>
+    <p>Seus dados permanecem armazenados apenas enquanto sua conta estiver ativa. Você pode excluir sua conta e todos os dados associados imediatamente pelo app (<em>Configurações → Conta → Excluir minha conta</em>) ou solicitar pela página <a href="https://decifra-premium.web.app/excluir-conta.html">Exclusão de Conta e Dados</a>.</p>
 
-    <h2>9. Segurança</h2>
-    <p>Adotamos boas práticas de segurança, incluindo comunicação criptografada (HTTPS) e controle de acesso via Firebase Authentication. No entanto, nenhum sistema é 100% inviolável.</p>
+    <h2>9. Seus Direitos (LGPD)</h2>
+    <p>Você pode solicitar acesso, correção, portabilidade, revogação de consentimento ou exclusão dos seus dados pelo e-mail <a href="mailto:familiaaraujoft@gmail.com">familiaaraujoft@gmail.com</a>.</p>
 
     <h2>10. Alterações nesta Política</h2>
-    <p>Esta política pode ser atualizada periodicamente. Notificaremos sobre mudanças relevantes no próprio aplicativo ou por e-mail. A data de vigência está sempre indicada no topo deste documento.</p>
+    <p>Podemos atualizar esta Política periodicamente. A data da última alteração sempre constará no topo do documento.</p>
 
     <hr class="divider" />
 
     <footer>
-      &copy; 2026 Decifra · <a href="mailto:familiaaraujoft@gmail.com">familiaaraujoft@gmail.com</a>
+      &copy; 2026 Decifra · <a href="https://decifra-premium.web.app/termos-de-uso.html">Termos de Uso</a> · <a href="https://decifra-premium.web.app/excluir-conta.html">Excluir Conta</a> · <a href="mailto:familiaaraujoft@gmail.com">familiaaraujoft@gmail.com</a>
     </footer>
 
   </div>
