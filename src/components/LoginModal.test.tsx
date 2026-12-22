@@ -13,7 +13,7 @@ describe('LoginModal', () => {
 
     render(<LoginModal onClose={onClose} onSuccess={onSuccess} />);
 
-    expect(screen.getByText(/entrar no decifra/i)).toBeInTheDocument();
+    expect(screen.getByText(/entrar no decifra da vinci/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /continuar com google/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/seu@email\.com/i)).toBeInTheDocument();
 

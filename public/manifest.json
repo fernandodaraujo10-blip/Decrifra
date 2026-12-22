@@ -1,40 +1,23 @@
 {
-  "id": "/",
   "name": "Decifra Da Vinci",
-  "short_name": "Decifra Da Vinci",
-  "description": "Filmes, séries, músicas e livros com interpretação inteligente.",
-  "lang": "pt-BR",
-  "dir": "ltr",
+  "short_name": "Decifra Vinci",
+  "description": "Toda obra esconde um segredo. Investigação, interpretação e análise inteligente de filmes, séries, livros e músicas.",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "background_color": "#181511",
+  "theme_color": "#181511",
   "categories": ["entertainment", "education"],
   "orientation": "portrait",
   "icons": [
-    {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "/brand/icon-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "/screenshot-mobile.png",   "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Home" },
+    { "src": "/screenshot-mobile.png", "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Home — Decifra Da Vinci" },
     { "src": "/screenshot-mobile-2.png", "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Filmes e Séries" },
     { "src": "/screenshot-mobile-3.png", "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Planos Premium" },
     { "src": "/screenshot-mobile-4.png", "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Músicas" }

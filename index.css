@@ -3,12 +3,22 @@
 :root {
   --sat: env(safe-area-inset-top);
   --sab: env(safe-area-inset-bottom);
+
+  /* Paleta Oficial — DECIFRA DA VINCI */
+  --dv-bg: #181511;
+  --dv-surface: #29221B;
+  --dv-surface-elevated: #332A22;
+  --dv-border: rgba(193, 164, 119, 0.24);
+  --dv-primary: #C1A477;
+  --dv-text: #E5D6BA;
+  --dv-text-muted: #AA9980;
+  --dv-accent: #642D2D;
 }
 
 body {
-  font-family: 'Inter', sans-serif;
-  background-color: #EDE7DF;
-  color: #2B231C;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--dv-bg);
+  color: var(--dv-text);
   margin: 0;
   padding: 0;
   min-height: 100vh;
@@ -26,57 +36,31 @@ h2,
 h3,
 h4,
 .serif {
-  font-family: 'Crimson Pro', serif;
+  font-family: 'Cinzel', 'Cormorant Garamond', Georgia, serif;
+}
+
+.editorial {
+  font-family: 'Lora', 'Cormorant Garamond', Georgia, serif;
+}
+
+.dv-parchment-texture {
+  background-image:
+    radial-gradient(circle at 18% 15%, rgba(193, 164, 119, 0.08), transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(100, 45, 45, 0.14), transparent 50%);
+}
+
+.dv-card {
+  background-color: var(--dv-surface);
+  border: 1px solid var(--dv-border);
+  color: var(--dv-text);
 }
 
 .theme-dark .mobile-shell {
-  background: #221d18 !important;
-  color: #f3ebdd;
+  background: var(--dv-bg) !important;
+  color: var(--dv-text);
 }
 
 .theme-dark nav {
-  background: #2a231d !important;
-  border-color: #4f4337 !important;
+  background: #211C16 !important;
+  border-color: var(--dv-border) !important;
 }
-
-.font-typewriter {
-  font-family: 'Special Elite', 'Crimson Pro', Georgia, serif;
-}
-
-.font-handwriting {
-  font-family: 'Caveat', 'Crimson Pro', cursive;
-}
-
-.ruled-notebook {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent,
-    transparent 31px,
-    #D9CEBC 31px,
-    #D9CEBC 32px
-  );
-  line-height: 32px;
-}
-
-@media print {
-  header,
-  nav,
-  .no-print {
-    display: none !important;
-  }
-
-  body,
-  #root {
-    background: #F4EFE6 !important;
-    color: #1F1A17 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .full-dashboard-overlay {
-    position: static !important;
-    overflow: visible !important;
-    height: auto !important;
-  }
-}
-

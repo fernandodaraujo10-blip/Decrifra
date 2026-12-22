@@ -93,10 +93,10 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
 
   const handleShareAnalysis = async () => {
     const firstQuote = result.perspectives?.[0]?.impactPhrase || result.synthesis?.centralThesis || '';
-    const shareText = `Decifra — ${title}\n\n"${firstQuote}"\n\nDescubra as camadas ocultas em: ${window.location.origin}`;
+    const shareText = `Decifra Da Vinci — ${title}\n\n"${firstQuote}"\n\nToda obra esconde um segredo: ${window.location.origin}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: `Decifra: ${title}`, text: shareText, url: window.location.origin });
+        await navigator.share({ title: `Decifra Da Vinci: ${title}`, text: shareText, url: window.location.origin });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareText);
         setShareFeedback('Copiado!');

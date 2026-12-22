@@ -3,14 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pagamento Confirmado — Decifra</title>
+  <title>Pagamento Confirmado — Decifra Da Vinci</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
-      background: #050505;
-      color: #f0e6d3;
-      font-family: system-ui, sans-serif;
+      background: #181511;
+      color: #E5D6BA;
+      font-family: 'Inter', system-ui, sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -18,67 +17,52 @@
       padding: 24px;
       text-align: center;
     }
-
     .card {
-      max-width: 400px;
-      background: #0a0a0a;
-      border: 1px solid #1e1a14;
-      padding: 40px;
+      max-width: 420px;
+      background: #29221B;
+      border: 1px solid rgba(193, 164, 119, 0.35);
+      padding: 36px 28px;
       border-radius: 24px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5);
     }
-
-    .icon {
-      width: 64px;
-      height: 64px;
-      background: #D5A54A;
-      color: #050505;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 32px;
-      margin: 0 auto 24px;
+    .logo {
+      width: 84px;
+      height: 84px;
+      border-radius: 9999px;
+      border: 2px solid #C1A477;
+      margin: 0 auto 18px;
+      display: block;
     }
-
     h1 {
-      color: #D5A54A;
+      color: #E5D6BA;
+      font-family: Georgia, serif;
       font-size: 1.5rem;
-      font-weight: 800;
-      margin-bottom: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
     }
-
     p {
-      color: #a09080;
-      font-size: 1rem;
+      color: #AA9980;
+      font-size: 0.96rem;
       line-height: 1.6;
-      margin-bottom: 32px;
+      margin-bottom: 24px;
     }
-
     .btn {
       display: inline-block;
-      background: #D5A54A;
-      color: #050505;
+      background: #642D2D;
+      border: 1px solid #C1A477;
+      color: #E5D6BA;
       font-weight: 700;
       text-decoration: none;
-      padding: 14px 28px;
+      padding: 13px 26px;
       border-radius: 12px;
-      transition: transform 0.2s ease, opacity 0.2s ease;
     }
-
-    .btn:hover {
-      opacity: 0.9;
-      transform: translateY(-2px);
-    }
-
     .countdown {
-      margin-top: 24px;
-      font-size: 13px;
-      color: #504030;
+      margin-top: 18px;
+      font-size: 12px;
+      color: #C1A477;
     }
   </style>
   <script>
-    // Redireciona automaticamente após 5 segundos
     setTimeout(() => {
       window.location.href = "/?payment=success";
     }, 5000);
@@ -86,10 +70,10 @@
 </head>
 <body>
   <div class="card">
-    <div class="icon">✓</div>
+    <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" class="logo" />
     <h1>Pagamento Confirmado!</h1>
-    <p>Seu plano Premium já está ativo. Prepare-se para decifrar os mistérios por trás de cada obra.</p>
-    <a href="/?payment=success" class="btn">Acessar o Decifra</a>
+    <p>Bem-vindo ao <strong>Decifra Da Vinci Premium</strong>. Toda obra esconde um segredo — e agora você tem acesso ilimitado.</p>
+    <a href="/?payment=success" class="btn">Acessar Decifra Da Vinci</a>
     <div class="countdown">Redirecionando em alguns segundos...</div>
   </div>
 </body>

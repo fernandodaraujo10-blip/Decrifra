@@ -1,5 +1,13 @@
-const CACHE_NAME = 'decifra-v3';
-const PRECACHE_ASSETS = ['/', '/index.html', '/manifest.json', '/logo.png'];
+const CACHE_NAME = 'decifra-vinci-v4';
+const PRECACHE_ASSETS = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/favicon.ico',
+  '/logo.png',
+  '/brand/logo-circular-512.png',
+  '/brand/splash.png',
+];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

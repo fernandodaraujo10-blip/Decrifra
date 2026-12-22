@@ -260,32 +260,50 @@ const SuggestionsSection: React.FC<{ onSelect: (id: string) => void; onViewAll: 
 };
 
 const HomeHeroBanner: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => (
-  <section className="relative h-full rounded-[1.7rem] overflow-hidden border border-amber-500/20 shadow-[0_16px_40px_rgba(0,0,0,0.45)] min-h-[148px] bg-[#140F0A]">
-    <img src={HOME_HERO_BANNER_URL} alt="Banner Decifra" className="absolute inset-0 w-full h-full object-contain object-center" />
+  <section className="relative h-full rounded-[1.7rem] overflow-hidden border border-[#C1A477]/35 bg-gradient-to-br from-[#29221B] via-[#1F1A14] to-[#181511] shadow-[0_16px_40px_rgba(0,0,0,0.55)] min-h-[156px] p-4 flex items-center gap-3.5 dv-parchment-texture">
+    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-[#C1A477]/70 shadow-[0_6px_20px_rgba(0,0,0,0.5)] shrink-0 bg-[#29221B]">
+      <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" className="w-full h-full object-cover" />
+    </div>
+    <div className="min-w-0 flex-1 pr-7">
+      <span className="inline-block px-2 py-0.5 rounded-full bg-[#642D2D] text-[#E5D6BA] text-[10px] font-bold uppercase tracking-[0.14em] mb-1">
+        Biblioteca Secreta
+      </span>
+      <h1 className="serif text-[1.2rem] sm:text-[1.45rem] font-bold tracking-[0.06em] text-[#E5D6BA] leading-tight">
+        DECIFRA DA VINCI
+      </h1>
+      <p className="editorial italic text-xs sm:text-sm text-[#C1A477] mt-0.5">
+        Toda obra esconde um segredo.
+      </p>
+      <p className="text-[11px] text-[#AA9980] mt-1">
+        Filmes • Séries • Livros • Música
+      </p>
+    </div>
     <button
       onClick={onOpenSettings}
-      className="absolute top-2 right-2 z-10 w-11 h-11 rounded-full bg-transparent"
+      className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-[#181511]/70 border border-[#C1A477]/30 text-[#C1A477] flex items-center justify-center hover:bg-[#642D2D] hover:text-[#E5D6BA] transition-colors"
       aria-label="Abrir configurações"
-    />
+    >
+      <Settings size={16} strokeWidth={1.8} />
+    </button>
   </section>
 );
 
 const HomeStatusCard: React.FC<{ progress: number; onStatistics: () => void; onHistory: () => void }> = ({ progress, onStatistics, onHistory }) => (
-  <section className="h-full rounded-[1.6rem] bg-[#F6F3EE] border border-[#DED7CB] shadow-[0_12px_30px_rgba(0,0,0,0.1)] px-3.5 py-3 space-y-2">
-    <p className="text-[#A1958A] text-[0.76rem] uppercase tracking-[0.18em] font-black">STATUS DE EXPLORAÇÃO</p>
+  <section className="h-full rounded-[1.6rem] bg-[#29221B] border border-[#C1A477]/25 shadow-[0_12px_30px_rgba(0,0,0,0.35)] px-4 py-3.5 space-y-2.5">
+    <p className="text-[#AA9980] text-[0.72rem] uppercase tracking-[0.18em] font-bold">STATUS DE EXPLORAÇÃO</p>
     <div className="flex items-end justify-between gap-3">
-      <p className="text-[1.35rem] leading-none serif text-[#2A2119]">Seu progresso de descobertas</p>
-      <p className="text-[1.8rem] leading-none serif text-[#2A2119]">{progress}%</p>
+      <p className="text-[1.2rem] sm:text-[1.35rem] leading-none serif text-[#E5D6BA]">Seu progresso de descobertas</p>
+      <p className="text-[1.7rem] leading-none serif text-[#C1A477]">{progress}%</p>
     </div>
-    <div className="h-2.5 rounded-full bg-[#E8E2DA] overflow-hidden">
-      <div className="h-full bg-gradient-to-r from-[#C48A2A] to-[#E0B96F] transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+    <div className="h-2 rounded-full bg-[#181511] border border-[#C1A477]/20 overflow-hidden">
+      <div className="h-full bg-gradient-to-r from-[#642D2D] to-[#C1A477] transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
     </div>
-    <div className="grid grid-cols-2 border-t border-[#E5DDD2] pt-2.5">
-      <button onClick={onStatistics} className="text-[#988978] text-[0.82rem] font-black flex items-center justify-center gap-1.5 border-r border-[#E5DDD2] py-1.5">
+    <div className="grid grid-cols-2 border-t border-[#C1A477]/20 pt-2.5">
+      <button onClick={onStatistics} className="text-[#AA9980] hover:text-[#E5D6BA] text-[0.78rem] font-bold flex items-center justify-center gap-1.5 border-r border-[#C1A477]/20 py-1">
         <BarChart2 size={14} strokeWidth={1.5} />
         ESTATÍSTICAS
       </button>
-      <button onClick={onHistory} className="text-[#988978] text-[0.82rem] font-black flex items-center justify-center gap-1.5 py-1.5">
+      <button onClick={onHistory} className="text-[#AA9980] hover:text-[#E5D6BA] text-[0.78rem] font-bold flex items-center justify-center gap-1.5 py-1">
         <Clock3 size={14} strokeWidth={1.5} />
         HISTÓRICO <span className="opacity-80">›</span>
       </button>
@@ -727,7 +745,7 @@ const BottomNav: React.FC<{ activeTab: AppTab; onChange: (tab: AppTab) => void; 
     { id: 'settings', label: 'CONFIG.', icon: Settings },
   ];
   return (
-    <nav className={`${forceMobile ? 'fixed left-1/2 -translate-x-1/2 w-full max-w-[390px]' : 'md:hidden fixed left-0 right-0'} bottom-0 z-[1000] border-t bg-[#F2ECE2] border-[#DDD4C7] rounded-t-[1.2rem]`} style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav className={`${forceMobile ? 'fixed left-1/2 -translate-x-1/2 w-full max-w-[390px]' : 'md:hidden fixed left-0 right-0'} bottom-0 z-[1000] border-t bg-[#211C16] border-[#C1A477]/25 rounded-t-[1.2rem]`} style={{ height: `${BOTTOM_NAV_HEIGHT}px`, paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="max-w-5xl mx-auto w-full h-full flex justify-around items-center">
         {items.map((item) => {
           const Icon = item.icon;
@@ -869,7 +887,7 @@ const App: React.FC = () => {
   const [showLoginModal, setShowLoginModal] = useState(false);
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
   const [language, setLanguage] = useState('Português (Brasil)');
   const [restorePurchasesState, setRestorePurchasesState] = useState<PurchaseState>('idle');
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -1615,7 +1633,7 @@ const App: React.FC = () => {
         </div>
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-[1.5rem] serif text-[#2E241B] leading-none">Acesso Rápido</h3>
+          <h3 className="text-[1.35rem] serif text-[#E5D6BA] leading-none">Acesso Rápido</h3>
           <div className={`grid grid-cols-3 ${forceMobileView ? '' : 'md:grid-cols-6'} gap-2.5 sm:gap-3`}>
             {[
               { title: 'Filmes e Séries', icon: Film, tab: 'movies_series' },
@@ -1632,25 +1650,25 @@ const App: React.FC = () => {
                   else if (tab === 'home' && title === 'Tendências') setToast('Abrindo tendências...');
                   else setActiveTab(tab as AppTab);
                 }}
-                className="min-h-[76px] sm:min-h-[88px] rounded-[1rem] bg-white border border-[#E6DED2] shadow-[0_4px_10px_rgba(0,0,0,0.06)] p-2 flex flex-col items-center justify-center gap-1.5 hover:border-amber-500/40 transition-colors"
+                className="min-h-[76px] sm:min-h-[88px] rounded-[1rem] bg-[#29221B] border border-[#C1A477]/25 shadow-[0_4px_12px_rgba(0,0,0,0.3)] p-2 flex flex-col items-center justify-center gap-1.5 hover:border-[#C1A477] transition-colors"
               >
-                <span className="w-9 h-9 rounded-full bg-[#F4EFE6] flex items-center justify-center text-[#8A6A3A]">
+                <span className="w-9 h-9 rounded-full bg-[#181511] border border-[#C1A477]/30 flex items-center justify-center text-[#C1A477]">
                   <Icon size={17} strokeWidth={1.5} />
                 </span>
-                <span className="text-[0.68rem] sm:text-xs leading-tight text-center serif text-[#4A3A2B]">{title}</span>
+                <span className="text-[0.68rem] sm:text-xs leading-tight text-center serif text-[#E5D6BA]">{title}</span>
               </button>
             ))}
           </div>
         </section>
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-[1.5rem] serif text-[#2E241B] leading-none">Sua Descoberta Hoje</h3>
+          <h3 className="text-[1.35rem] serif text-[#E5D6BA] leading-none">Sua Descoberta Hoje</h3>
           <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl">
             {discoveries.map((card) => (
               <button
                 key={card.id}
                 onClick={() => setToast(`Sugestão "${card.title}" aplicada.`)}
-                className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden shadow-sm text-left bg-[#1A130D]"
+                className="relative w-full aspect-[4/5] rounded-2xl overflow-hidden shadow-md text-left bg-[#29221B] border border-[#C1A477]/25 hover:border-[#C1A477]"
               >
                 <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-contain object-center" />
               </button>
@@ -1679,13 +1697,16 @@ const App: React.FC = () => {
   );
 
   return (
-    <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark bg-[#221d18] text-[#F3EBDD]' : 'bg-[#EDE7DF] text-[#2B231C]'} flex flex-col`}>
+    <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark bg-[#181511] text-[#E5D6BA]' : 'bg-[#EDE7DF] text-[#2B231C]'} flex flex-col dv-parchment-texture`}>
       {!forceMobileView && (
-      <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[#DDD4C7] bg-[#F2ECE2]/95 backdrop-blur-md">
+      <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[#C1A477]/25 bg-[#211C16]/95 backdrop-blur-md">
         <div className="w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-2.5 text-left">
-            <img src="/logo.png" alt="Decifra" className="w-8 h-8 rounded-lg object-cover border border-amber-500/30" />
-            <span className="serif text-2xl font-bold tracking-tight text-[#2A2119]">DECIFRA</span>
+          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-3 text-left">
+            <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" className="w-9 h-9 rounded-full object-cover border border-[#C1A477]/60" />
+            <div>
+              <span className="serif text-lg font-bold tracking-[0.08em] text-[#E5D6BA] block leading-none">DECIFRA DA VINCI</span>
+              <span className="editorial italic text-[11px] text-[#C1A477]">Toda obra esconde um segredo.</span>
+            </div>
           </button>
           <div className="flex items-center gap-1">
             {[
@@ -1700,10 +1721,10 @@ const App: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+                className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
                   activeTab === item.id
-                    ? 'bg-[#2A2119] text-[#F6ECDD]'
-                    : 'text-[#5A4B3E] hover:bg-[#E7DED1]'
+                    ? 'bg-[#642D2D] text-[#E5D6BA] border border-[#C1A477]/45'
+                    : 'text-[#AA9980] hover:text-[#E5D6BA] hover:bg-[#29221B]'
                 }`}
               >
                 {item.label}
@@ -1713,7 +1734,7 @@ const App: React.FC = () => {
           <button
             type="button"
             onClick={() => (isLoggedIn ? setShowAccountModal(true) : setShowLoginModal(true))}
-            className="px-3.5 py-1.5 rounded-full border border-[#D4C7B5] bg-white text-xs font-semibold text-[#3A2D1F] hover:border-amber-600 transition-colors"
+            className="px-3.5 py-1.5 rounded-full border border-[#C1A477]/40 bg-[#29221B] text-xs font-semibold text-[#E5D6BA] hover:border-[#C1A477] transition-colors"
           >
             {isLoggedIn ? (userPlan === 'premium' ? 'Premium' : 'Minha Conta') : 'Entrar'}
           </button>
@@ -1942,18 +1963,18 @@ const App: React.FC = () => {
           align-items: center;
           justify-content: center;
           gap: 4px;
-          color: #958676;
+          color: #AA9980;
           transition: all .2s ease;
           position: relative;
         }
-        .nav-tab.active { color: #a87425; }
+        .nav-tab.active { color: #C1A477; }
         .nav-tab.active::after {
           content: '';
           position: absolute;
           width: 46px;
           height: 2px;
           border-radius: 999px;
-          background: #c99022;
+          background: #C1A477;
           bottom: 2px;
         }
         .tab-icon-wrapper {
