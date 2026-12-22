@@ -302,7 +302,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
         <div className="flex-none space-y-2.5">
           {/* 1. Topo: Nome da obra + botões compactos (somente ícones) */}
           <div className="flex items-start justify-between gap-2 pt-1">
-            <h2 className="flex-1 min-w-0 serif text-[1.75rem] sm:text-[2.1rem] leading-[1.08] text-[#1F1A17] font-semibold break-words">
+            <h2 className="flex-1 min-w-0 serif text-[1.75rem] sm:text-[2.1rem] leading-[1.08] text-[#E5D6BA] font-semibold break-words">
               {title}
             </h2>
             <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
