@@ -44,13 +44,18 @@ export async function logoutUser(): Promise<void> {
 }
 
 export async function startMercadoPagoCheckout(planId: FrontendPlanId): Promise<{
+  checkoutUrl?: string;
   initPoint?: string;
   sandboxInitPoint?: string;
   preferenceId?: string;
 }> {
   const call = httpsCallable(functions, 'createCheckout');
-  const res = await call({ planId: PLAN_MAP[planId] });
+  const res = await call({
+    planId: PLAN_MAP[planId],
+    returnOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
+  });
   return res.data as {
+    checkoutUrl?: string;
     initPoint?: string;
     sandboxInitPoint?: string;
     preferenceId?: string;

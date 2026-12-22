@@ -781,6 +781,31 @@ const App: React.FC = () => {
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get('payment');
+    if (!paymentStatus) return;
+
+    if (paymentStatus === 'success') {
+      setPurchaseState('success');
+      setToast('Pagamento confirmado! Sincronizando seu plano Premium...');
+      checkUserPlan()
+        .then((plan) => {
+          setUserPlan(plan);
+          localStorage.setItem('cine_exegese_plan', plan);
+        })
+        .catch(() => {});
+    } else if (paymentStatus === 'pending') {
+      setToast('Pagamento em análise pelo Mercado Pago. Assim que aprovar, seu Premium será ativado.');
+    } else if (paymentStatus === 'failure') {
+      setPurchaseState('error');
+      setPurchaseError('O pagamento não foi concluído. Você pode tentar novamente quando quiser.');
+    }
+
+    const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }, [isLoggedIn]);
   const [toast, setToast] = useState<string | null>(null);
 
   const [moviesQuery, setMoviesQuery] = useState('');
@@ -1202,7 +1227,7 @@ const App: React.FC = () => {
     setPurchaseError(null);
     try {
       const checkout = await startMercadoPagoCheckout(selectedPlanData.planId);
-      const checkoutUrl = checkout.initPoint || checkout.sandboxInitPoint;
+      const checkoutUrl = checkout.checkoutUrl || checkout.initPoint || checkout.sandboxInitPoint;
       if (checkoutUrl) {
         window.location.assign(checkoutUrl);
         return;

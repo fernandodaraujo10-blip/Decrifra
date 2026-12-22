@@ -24,10 +24,18 @@ exports.createCheckout = (0, https_1.onCall)({
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "Usuário não autenticado.");
     }
-    const { planId } = request.data;
+    const { planId, returnOrigin } = request.data;
     if (!planId || !PRICES[planId]) {
         throw new https_1.HttpsError("invalid-argument", "planId inválido. Use: mensal, trimestral, semestral ou anual.");
     }
+    const ALLOWED_ORIGINS = [
+        "https://decifra-premium.web.app",
+        "https://decifra-premium.firebaseapp.com",
+        "https://decifra.app",
+    ];
+    const baseUrl = returnOrigin && ALLOWED_ORIGINS.includes(returnOrigin)
+        ? returnOrigin
+        : "https://decifra-premium.web.app";
     const uid = request.auth.uid;
     const price = PRICES[planId];
     const title = PLAN_LABELS[planId];
@@ -44,11 +52,12 @@ exports.createCheckout = (0, https_1.onCall)({
             },
         ],
         back_urls: {
-            success: "https://decifra.app/pagamento-confirmado.html",
-            failure: "https://decifra.app",
-            pending: "https://decifra.app",
+            success: `${baseUrl}/pagamento-confirmado.html`,
+            failure: `${baseUrl}/?payment=failure`,
+            pending: `${baseUrl}/?payment=pending`,
         },
         auto_return: "approved",
+        notification_url: "https://webhookmercadopago-i76sluz4xq-rj.a.run.app",
         external_reference: uid,
     };
     const response = await fetch("https://api.mercadopago.com/checkout/preferences", {
@@ -65,6 +74,11 @@ exports.createCheckout = (0, https_1.onCall)({
         throw new https_1.HttpsError("internal", "Erro ao criar preferência de pagamento.");
     }
     const preference = await response.json();
-    return { checkoutUrl: preference.init_point };
+    return {
+        checkoutUrl: preference.init_point,
+        initPoint: preference.init_point,
+        sandboxInitPoint: preference.sandbox_init_point,
+        preferenceId: preference.id,
+    };
 });
 //# sourceMappingURL=createCheckout.js.map

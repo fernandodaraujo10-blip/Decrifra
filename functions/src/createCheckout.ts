@@ -28,7 +28,10 @@ export const createCheckout = onCall(
       throw new HttpsError("unauthenticated", "Usuário não autenticado.");
     }
 
-    const { planId } = request.data as { planId: string };
+    const { planId, returnOrigin } = request.data as {
+      planId: string;
+      returnOrigin?: string;
+    };
 
     if (!planId || !PRICES[planId]) {
       throw new HttpsError(
@@ -36,6 +39,16 @@ export const createCheckout = onCall(
         "planId inválido. Use: mensal, trimestral, semestral ou anual."
       );
     }
+
+    const ALLOWED_ORIGINS = [
+      "https://decifra-premium.web.app",
+      "https://decifra-premium.firebaseapp.com",
+      "https://decifra.app",
+    ];
+    const baseUrl =
+      returnOrigin && ALLOWED_ORIGINS.includes(returnOrigin)
+        ? returnOrigin
+        : "https://decifra-premium.web.app";
 
     const uid = request.auth.uid;
     const price = PRICES[planId];
@@ -54,11 +67,12 @@ export const createCheckout = onCall(
         },
       ],
       back_urls: {
-        success: "https://decifra.app/pagamento-confirmado.html",
-        failure: "https://decifra.app",
-        pending: "https://decifra.app",
+        success: `${baseUrl}/pagamento-confirmado.html`,
+        failure: `${baseUrl}/?payment=failure`,
+        pending: `${baseUrl}/?payment=pending`,
       },
       auto_return: "approved",
+      notification_url: "https://webhookmercadopago-i76sluz4xq-rj.a.run.app",
       external_reference: uid,
     };
 
@@ -85,6 +99,11 @@ export const createCheckout = onCall(
 
     const preference = await response.json();
 
-    return { checkoutUrl: preference.init_point as string };
+    return {
+      checkoutUrl: preference.init_point as string,
+      initPoint: preference.init_point as string,
+      sandboxInitPoint: preference.sandbox_init_point as string | undefined,
+      preferenceId: preference.id as string | undefined,
+    };
   }
 );
