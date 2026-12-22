@@ -1,20 +1,64 @@
 <div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+  <img src="public/brand/logo-horizontal.png" alt="Decifra Da Vinci" width="680" />
 </div>
 
-# Run and deploy your AI Studio app
+# DECIFRA DA VINCI
 
-This contains everything you need to run your app locally.
+> **Toda obra esconde um segredo.**
 
-View your app in AI Studio: https://ai.studio/apps/drive/1IdavkVgTOZkOnGgJpT5OZPg4s5kJ8tlT
+Aplicativo inteligente de investigação, interpretação e análise de **Filmes**, **Séries**, **Livros** e **Música**, revelando simbolismos, referências históricas, leitura crítica e a perspectiva de 10 grandes pensadores.
 
-## Run Locally
+---
 
-**Prerequisites:**  Node.js
+## Identidade Visual & Paleta Oficial
 
+- **Background Principal:** `#181511`
+- **Superfícies e Cards:** `#29221B`
+- **Cor Primária:** `#C1A477`
+- **Texto Principal:** `#E5D6BA`
+- **Texto Secundário:** `#AA9980`
+- **Destaque Especial (Carmim):** `#642D2D`
+- **Tipografia:** `Cinzel` (títulos), `Cormorant Garamond` / `Lora` (editorial), `Inter` (interface).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+---
+
+## Executar Localmente
+
+```bash
+npm install
+npm run dev
+```
+
+Prévia mobile no navegador: `http://localhost:3000/?view=mobile`
+
+### Testes & Build
+
+```bash
+npx tsc --noEmit
+npm run test:run
+npm run build
+cd functions && npm ci && npm run build
+```
+
+---
+
+## Infraestrutura Preservada (Firebase & Git)
+
+- **Firebase Project ID preservado:** `decifra-premium` (`https://decifra-premium.web.app`)
+- **Cloud Functions (`southamerica-east1`):** `interpretMovie`, `tmdbSearch`, `omdbSearch`, `createCheckout`, `webhookMercadoPago`, `verifyPlan`
+- **Repositório Git:** `https://github.com/fernandodaraujo10-blip/Decrifra.git` *(mantido para não quebrar remotes, CI/CD e TWA existentes; caso deseje renomear para `decifra-da-vinci` no GitHub, atualize o `origin` local com `git remote set-url origin ...`)*.
+
+---
+
+## Procedimento de Rollback
+
+1. **Git:** retornar ao checkpoint anterior ao rebranding:
+   ```bash
+   git checkout main
+   git reset --hard 468c262
+   ```
+2. **Firebase Hosting:** reverter para a versão anterior no console ou redeployar após o checkout do commit `468c262`:
+   ```bash
+   npm run build
+   firebase deploy --only hosting --project decifra-premium
+   ```

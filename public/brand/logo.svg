@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <rect width="256" height="256" rx="128" fill="#181511"/>
+  <circle cx="128" cy="128" r="114" fill="#29221B" stroke="#C1A477" stroke-width="4"/>
+  <circle cx="128" cy="128" r="96" stroke="#C1A477" stroke-width="2" stroke-opacity="0.75"/>
+  <rect x="60" y="68" width="136" height="136" stroke="#AA9980" stroke-width="1.6" stroke-opacity="0.65"/>
+  <!-- Vitruvian figure geometric silhouette -->
+  <circle cx="128" cy="82" r="12" stroke="#E5D6BA" stroke-width="2.5"/>
+  <path d="M128 94 V146" stroke="#E5D6BA" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M62 106 L128 112 L194 106" stroke="#E5D6BA" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M74 88 L128 112 L182 88" stroke="#C1A477" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.85"/>
+  <path d="M128 146 L104 202 M128 146 L152 202" stroke="#E5D6BA" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M128 146 L86 190 M128 146 L170 190" stroke="#C1A477" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.85"/>
+  <circle cx="128" cy="128" r="104" stroke="#642D2D" stroke-width="1.5" stroke-dasharray="4 6"/>
+</svg>
