@@ -13,7 +13,7 @@ Use este arquivo como referência na hora de cadastrar o **Decifra** no Google P
 - **App ou Jogo:** Aplicativo
 - **Gratuito ou Pago:** Gratuito (com compras/assinaturas no app)
 - **Categoria:** Entretenimento (ou Educação)
-- **E-mail de suporte:** `familiaaraujoft@gmail.com`
+- **E-mail de suporte:** `fertaisetech@gmail.com`
 - **Site:** `https://decifra-premium.web.app`
 
 ---

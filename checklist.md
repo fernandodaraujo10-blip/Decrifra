@@ -51,8 +51,9 @@
 - [x] Criar guia pronto de preenchimento do Google Play Console (`android-twa/PLAY_STORE_CHECKLIST.md`)
 - [x] Fazer `firebase deploy --only hosting` para publicar todas as adequações do PWA/Dashboard em `https://decifra-premium.web.app`
 - [ ] Configurar `PLAY_SERVICE_ACCOUNT_JSON` e fazer `firebase deploy --only functions`
-- [ ] Gerar `android.keystore` e compilar `app-release-bundle.aab` via Bubblewrap em `android-twa/`
-- [ ] Abrir Google Play Console, cadastrar o app/assinaturas, colar o SHA-256 do Play App Signing em `assetlinks.json`, e iniciar Teste Fechado (14 dias)
+- [x] Cadastrar **Decifra Da Vinci** (`com.fertaisetech.decifradavinci`) no Google Play Console e concluir 10/11 tarefas (Política de Privacidade, Login, Anúncios, Classificação 14+, Público-alvo 13+, Segurança dos dados, Apps gov., Financeiro, Saúde, Categoria/Contato) + gerar banner `1024×500` e atualizar projeto Android TWA via Bubblewrap
+- [x] Gerar `android.keystore` (alias `decifra-upload`), compilar via Gradle e assinar `app-release-bundle.aab` em `C:\Users\famil\Desktop\play-store-upload\app-release-bundle.aab`
+- [ ] Subir as 5 imagens em **Detalhes do app** (fechar 11/11), subir `app-release-bundle.aab` no **Teste Fechado (Brasil, 15–20 testadores)** e colar o SHA-256 do Play App Signing em `assetlinks.json`
 - [x] Barra superior de predefinições de tela (`DevicePreviewShell`: Xiaomi Poco X4 Pro `393×873`, iPhone 16 `393×852`, Samsung Galaxy Tab S6 `800×1280` e Desktop) para visualização local fiel em diferentes dispositivos
 - [x] Corrigir corte/truncamento de título e subtítulo no cabeçalho detalhado das seções (`DecifraResultScreen.tsx`) e compactar botão "Voltar" no mobile
 - [x] Implementar Fase 1 (Desktop) do **Dashboard Completo Editorial** (`DecifraFullDashboard.tsx`) com botão ao lado de Compartilhar, 7 seções temáticas, caderno interativo (`localStorage`) e suporte a Imprimir/PDF
@@ -60,3 +61,4 @@
 - [x] Enriquecer `MovieAnalysis` (`dashboardMeta` opcional), `omdbSearch` (`exactTitle`), fundo atmosférico do Hero mais nítido, notas reais (IMDb/Rotten Tomatoes/Metacritic), experimento de padrão do título e tags temáticas no caderno sem impactar o modo tradicional
 - [x] Implementar Fase 2 (Mobile Premium) do Dashboard Completo: mini-pôster alinhado ao título sem cortes na dobra, fundo atmosférico enquadrado no topo, notas reais TMDB/OMDb nos cards do Hero e correção definitiva do pôster no modo tradicional
 - [x] Exibir todas as 7 abas de navegação do Dashboard Completo em pílulas centralizadas no mobile (sem barra de rolagem horizontal e com destaque ativo)
+- [x] Melhorias pré-Teste Fechado: nova **Loja do App** (`StoreView.tsx` estilo Exegese com Free/VIP/Premium + periodicidade + cupom), **Dashboard Completo** mais compacto (`max-w-6xl`), deduplicação de parágrafos, imagem de fundo real mais visível, geração direta de **PDF** (`html2canvas` + `jspdf`) e eliminação do flash do logo antes do pôster

@@ -38,6 +38,7 @@ import { MovieAnalysis } from './types';
 import { runUnifiedSearch } from './src/core/search-engine';
 import { UnifiedSearchResult } from './src/core/types';
 import { LoginModal } from './src/components/LoginModal';
+import { StoreView } from './src/components/StoreView';
 import {
   checkUserPlan,
   deleteUserAccount,
@@ -1571,15 +1572,18 @@ const App: React.FC = () => {
   );
 
   const renderStore = () => (
-    <div className="h-full flex flex-col gap-2">
-      <StoreHeader />
-      <PlansGrid selectedPlan={selectedPlan} onSelect={(planId) => { setSelectedPlan(planId); setPurchaseState('selectingPlan'); }} />
-      <BenefitsSection />
-      <SecurityFlexCard processing={purchaseState === 'processingPayment'} onSubscribe={handleSubscribe} />
-      <p className="text-center text-sm text-[#736554]">Pagamento 100% seguro. Seus dados estão protegidos.</p>
-      {purchaseState === 'success' && <p className="rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-800 p-3">Assinatura premium confirmada. Bem-vindo ao Decifra Premium.</p>}
-      {purchaseState === 'error' && <div className="rounded-xl bg-red-100 border border-red-300 text-red-800 p-3 space-y-2"><p>{purchaseError}</p><button onClick={handleSubscribe} className="text-sm underline">Tentar novamente</button></div>}
-    </div>
+    <StoreView
+      selectedPlan={selectedPlan}
+      userPlan={userPlan}
+      purchaseState={purchaseState}
+      purchaseError={purchaseError}
+      onSelectPlan={(planId) => {
+        setSelectedPlan(planId);
+        setPurchaseState('selectingPlan');
+      }}
+      onSubscribe={handleSubscribe}
+      onOpenSupport={openSupport}
+    />
   );
 
   const renderSettings = () => (

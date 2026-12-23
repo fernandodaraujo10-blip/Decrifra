@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Printer } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ArrowLeft, FileDown, Loader2 } from 'lucide-react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import { MovieAnalysis } from '../../types';
@@ -45,6 +45,8 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
   const [personalNote, setPersonalNote] = useState<string>('');
   const [personalScore, setPersonalScore] = useState<string>('');
   const [activeNavId, setActiveNavId] = useState<string>('dash-visao-geral');
+  const [exportingPdf, setExportingPdf] = useState<boolean>(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [omdbData, setOmdbData] = useState<{
     imdbScore?: string;
     imdbVotes?: string;
@@ -406,11 +408,117 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
     'Análise Exegética Decifra'
   );
 
+  const handleDownloadPdf = async () => {
+    if (!contentRef.current || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+        import('html2canvas'),
+        import('jspdf'),
+      ]);
+      const canvas = await html2canvas(contentRef.current, {
+        scale: 1.5,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#F4EFE6',
+        ignoreElements: (el) => el.classList?.contains('no-print'),
+      });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+      const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW;
+      const imgH = (canvas.height * imgW) / canvas.width;
+
+      let heightLeft = imgH;
+      let position = 0;
+
+      pdf.addImage(imgData, 'JPEG', 0, position, imgW, imgH);
+      heightLeft -= pageH;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgH;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, imgW, imgH);
+        heightLeft -= pageH;
+      }
+
+      const slug = title
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      pdf.save(`decifra-da-vinci-${slug || 'obra'}.pdf`);
+    } catch (err) {
+      console.error('Erro ao gerar PDF:', err);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   const heroPoster = gallery.poster || imageUrl;
-  const heroBackdrop = gallery.backdrop || heroPoster;
+  const heroBackdrop =
+    gallery.backdrop && gallery.backdrop.startsWith('http')
+      ? gallery.backdrop
+      : heroPoster && heroPoster.startsWith('http')
+      ? heroPoster
+      : '';
   const castSceneImage = gallery.stills[0] || heroBackdrop;
   const realLifeImage = gallery.stills[1] || '';
   const curiositiesImage = gallery.stills[2] || gallery.stills[0] || heroBackdrop;
+
+  const heroSynopsis = clean(result.info?.synopsis, result.whyWatch);
+  const overviewParagraphs = useMemo(() => {
+    const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+    const seen = new Set<string>([normalize(heroSynopsis)]);
+    const list: string[] = [];
+    const addIfUnique = (text?: string) => {
+      const val = clean(text);
+      if (!val) return;
+      const key = normalize(val);
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(val);
+    };
+
+    addIfUnique(result.whyWatch);
+    addIfUnique(result.exegesis?.authorIntention);
+    if (list.length < 2 && clean(result.deepEssay)) {
+      const firstTwoSentences = result.deepEssay
+        .split(/(?<=[.!?])\s+/)
+        .slice(0, 2)
+        .join(' ');
+      addIfUnique(firstTwoSentences);
+    }
+    return list;
+  }, [heroSynopsis, result.whyWatch, result.exegesis?.authorIntention, result.deepEssay]);
+
+  const finalSummaryText = useMemo(() => {
+    const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+    const finalExp = clean(result.spoilers?.finalExplained);
+    const thesis = clean(result.synthesis?.conclusion || result.exegesis?.centralThesis);
+    if (thesis && normalize(thesis) !== normalize(finalExp)) {
+      return thesis;
+    }
+    return finalExp;
+  }, [result.spoilers?.finalExplained, result.synthesis?.conclusion, result.exegesis?.centralThesis]);
+
+  const techSheetRows = useMemo(
+    () =>
+      [
+        { label: labels.creatorLabel, value: creatorName },
+        { label: 'Título original', value: clean(result.info?.originalTitle, title) },
+        { label: 'Gênero', value: genreDisplay },
+        { label: 'Ano', value: yearDisplay },
+        { label: labels.durationLabel, value: clean(result.info?.duration) },
+        { label: 'Classificação', value: clean(result.dashboardMeta?.ageRating || omdbData?.rated) },
+        { label: 'País / Origem', value: clean(result.info?.country) },
+        { label: labels.whereLabel, value: clean(result.info?.whereToWatch) },
+      ].filter((r) => Boolean(r.value && r.value !== '—')),
+    [labels, creatorName, result.info, title, genreDisplay, yearDisplay, result.dashboardMeta?.ageRating, omdbData?.rated]
+  );
 
   const fallbackImg = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -420,10 +528,10 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
   };
 
   return (
-    <div className="full-dashboard-overlay fixed inset-0 z-[1500] overflow-y-auto bg-[#F4EFE6] text-[#1F1A17] pb-16">
+    <div className="full-dashboard-overlay fixed inset-0 z-[1500] overflow-y-auto bg-[#F4EFE6] text-[#1F1A17] pb-12">
       {/* Barra superior de retorno e exportação */}
       <div className="no-print bg-[#EAE2D3] border-b border-[#D8CBB8] px-4 md:px-8 py-2.5">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
@@ -438,16 +546,18 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4C5B0] bg-[#FAF7F1] px-3.5 py-1.5 text-xs font-semibold text-[#3A2D1F] hover:border-[#9E650F] hover:text-[#9E650F] transition-colors cursor-pointer"
+              disabled={exportingPdf}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8871A]/50 bg-[#FAF3E6] px-3.5 py-1.5 text-xs font-semibold text-[#8D621F] hover:bg-[#F3E6CE] transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <Printer size={14} />
-              Imprimir / PDF
+              {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
+              {exportingPdf ? 'Gerando PDF...' : 'Baixar PDF'}
             </button>
           </div>
         </div>
       </div>
 
+      <div ref={contentRef} className="bg-[#F4EFE6]">
       {/* HERO ATMOSFÉRICO */}
       <section className="relative overflow-hidden border-b border-[#DFD4C4]">
         {heroBackdrop && (
@@ -455,13 +565,14 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
             src={heroBackdrop}
             alt=""
             aria-hidden="true"
+            crossOrigin="anonymous"
             onError={fallbackImg}
-            className="pointer-events-none absolute inset-x-0 top-0 h-[260px] md:h-full w-full object-cover object-top md:object-center grayscale sepia-[0.2] contrast-110 opacity-30 md:opacity-45"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[280px] md:h-full w-full object-cover object-top md:object-center grayscale-[0.4] sepia-[0.15] contrast-110 opacity-40 md:opacity-55"
           />
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DDD4C2]/65 via-[#EAE2D2]/88 to-[#F4EFE6] md:from-[#D9D1BF]/55 md:via-[#E7DFCE]/70 md:to-[#F4EFE6]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DDD4C2]/45 via-[#EAE2D2]/70 to-[#F4EFE6] md:from-[#D9D1BF]/35 md:via-[#E7DFCE]/55 md:to-[#F4EFE6]" />
 
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 md:px-10 pt-5 md:pt-10 pb-7 md:pb-10">
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 md:px-10 pt-5 md:pt-8 pb-6 md:pb-8">
           {/* Cabeçalho compacto no Mobile (Título à esquerda + Pôster à direita, sem cortes) */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-8 items-start md:items-center">
             <div className="md:col-span-8 space-y-3.5 md:space-y-4">
@@ -498,7 +609,7 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
               </div>
 
               <p className="text-[0.88rem] md:text-[0.95rem] leading-relaxed text-[#2C241D] max-w-2xl">
-                {clean(result.info?.synopsis || result.whyWatch)}
+                {heroSynopsis}
               </p>
 
               <div className="rounded-xl border border-[#A32018]/35 bg-[#8E4B43]/10 px-3.5 md:px-4 py-2.5 flex items-start gap-2.5 text-[11.5px] md:text-[13px] text-[#3B2622]">
@@ -545,7 +656,7 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
 
       {/* BARRA DE NAVEGAÇÃO STICKY */}
       <nav className="no-print sticky top-0 z-30 border-b border-[#DFD4C4] bg-[#EFE9DD]/95 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 md:px-10 py-2.5 md:py-3 flex flex-wrap md:flex-nowrap items-center justify-center md:justify-start gap-1.5 md:gap-6">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 md:px-10 py-2.5 md:py-3 flex flex-wrap md:flex-nowrap items-center justify-center md:justify-start gap-1.5 md:gap-6">
           {navItems.map((item) => {
             const isActive = activeNavId === item.id;
             return (
@@ -567,23 +678,24 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
       </nav>
 
       {/* CONTEÚDO PRINCIPAL EM 7 SEÇÕES */}
-      <div className="max-w-5xl mx-auto px-6 md:px-10 space-y-16 pt-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-10 space-y-10 pt-8">
         {/* SEÇÃO 1: VISÃO GERAL */}
-        <section id="dash-visao-geral" className="scroll-mt-16 space-y-7">
+        <section id="dash-visao-geral" className="scroll-mt-16 space-y-5">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#A32018]">
               FICHA DO CASO
             </p>
             <h2 className="font-typewriter text-3xl text-[#1D1814] mt-1">Visão geral</h2>
-            <div className="h-[2px] w-11 bg-[#A32018] mt-2.5" />
+            <div className="h-[2px] w-11 bg-[#A32018] mt-2" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-            <div className="md:col-span-7 space-y-4 text-[0.95rem] leading-[1.72] text-[#2C241D]">
-              <p>{clean(result.whyWatch || result.info?.synopsis)}</p>
-              {clean(result.exegesis?.authorIntention) && <p>{result.exegesis.authorIntention}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            <div className="md:col-span-7 space-y-3.5 text-[0.94rem] leading-[1.68] text-[#2C241D]">
+              {overviewParagraphs.map((para, idx) => (
+                <p key={idx}>{para}</p>
+              ))}
               {featuredQuote && (
-                <blockquote className="pt-2 space-y-1.5">
+                <blockquote className="pt-1.5 space-y-1">
                   <p className="serif italic text-xl text-[#8C6226] leading-snug">
                     “{featuredQuote}”
                   </p>
@@ -592,20 +704,11 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
               )}
             </div>
 
-            <div className="md:col-span-5 rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-5 shadow-sm">
-              <h3 className="serif text-lg font-bold text-[#1D1814] mb-3">Ficha técnica</h3>
+            <div className="md:col-span-5 rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 sm:p-5 shadow-sm">
+              <h3 className="serif text-lg font-bold text-[#1D1814] mb-2">Ficha técnica</h3>
               <dl className="divide-y divide-dashed divide-[#DFD4C4] text-[13px]">
-                {[
-                  { label: labels.creatorLabel, value: creatorName },
-                  { label: 'Título original', value: clean(result.info?.originalTitle, title) },
-                  { label: 'Gênero', value: genreDisplay },
-                  { label: 'Ano', value: yearDisplay },
-                  { label: labels.durationLabel, value: clean(result.info?.duration, '—') },
-                  { label: 'Classificação', value: clean(result.dashboardMeta?.ageRating || omdbData?.rated, '—') },
-                  { label: 'País / Origem', value: clean(result.info?.country, '—') },
-                  { label: labels.whereLabel, value: clean(result.info?.whereToWatch, 'Consulte plataformas') },
-                ].map((row) => (
-                  <div key={row.label} className="py-2.5 grid grid-cols-12 gap-2">
+                {techSheetRows.map((row) => (
+                  <div key={row.label} className="py-2 grid grid-cols-12 gap-2">
                     <dt className="col-span-5 font-medium text-[#9E650F]">{row.label}</dt>
                     <dd className="col-span-7 text-[#2C241D]">{row.value}</dd>
                   </div>
@@ -741,13 +844,13 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
             ))}
           </div>
 
-          {clean(result.spoilers?.finalExplained || result.synthesis?.conclusion) && (
+          {finalSummaryText && (
             <div className="rounded-2xl border border-[#D4B475] bg-[#FAF7F1] p-5 shadow-sm space-y-1.5">
               <h3 className="serif text-base font-bold text-[#1D1814]">
-                O final explicado em síntese
+                O final explicado em uma frase
               </h3>
               <p className="text-[0.92rem] leading-[1.68] text-[#2C241D]">
-                {clean(result.spoilers?.finalExplained, result.synthesis?.conclusion)}
+                {finalSummaryText}
               </p>
             </div>
           )}
@@ -1033,11 +1136,12 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
           </div>
         </section>
 
-        <footer className="border-t border-[#DFD4C4] pt-4 flex items-center justify-between text-[11px] text-[#7D6B58]">
+        <footer className="border-t border-[#DFD4C4] pt-4 pb-2 flex items-center justify-between text-[11px] text-[#7D6B58]">
           <span>{labels.footerLabel}</span>
           <span>{title}</span>
-          <span>Decifra</span>
+          <span>Decifra Da Vinci</span>
         </footer>
+      </div>
       </div>
     </div>
   );

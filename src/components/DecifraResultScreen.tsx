@@ -405,17 +405,17 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                 </button>
 
                 <div className="col-span-5 min-h-[152px] sm:min-h-[180px] rounded-[1.25rem] overflow-hidden border border-[#E4D4C1] shadow-md relative bg-[#1A1410]">
-                  {imageLoading && (
+                  {imageLoading ? (
                     <div className="absolute inset-0 bg-[#E9DFD2] animate-pulse flex items-center justify-center">
                       <Sparkles size={24} className="text-[#C1B09F] opacity-50" />
                     </div>
+                  ) : (
+                    <img
+                      src={dynamicImage || artistImage}
+                      alt={`Poster de ${title}`}
+                      className="h-full w-full object-cover object-[50%_15%] transition-opacity duration-300"
+                    />
                   )}
-                  <img
-                    src={dynamicImage || artistImage}
-                    alt={`Poster de ${title}`}
-                    className={`h-full w-full object-cover object-[50%_15%] transition-opacity duration-500 ${imageLoading ? 'opacity-0' : 'opacity-100'}`}
-                    onLoad={() => setImageLoading(false)}
-                  />
                 </div>
               </section>
             </>
