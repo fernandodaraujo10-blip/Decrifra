@@ -33,7 +33,7 @@ import {
   User,
   Users
 } from 'lucide-react';
-import { AnalysisMode, ContentType, interpretMovie } from './geminiService';
+import { AnalysisMode, ContentType, interpretMovie, interpretThinkers } from './geminiService';
 import { MovieAnalysis } from './types';
 import { runUnifiedSearch } from './src/core/search-engine';
 import { UnifiedSearchResult } from './src/core/types';
@@ -61,6 +61,13 @@ import {
   type UserProfileData,
 } from './src/services/userProfile';
 import { isAdminEmail } from './src/services/adminService';
+import {
+  fetchArtistTopTracks,
+  isYoutubeUrl,
+  recordAndRecognizeAudio,
+  resolveYoutubeTitle,
+  type ArtistTrackItem,
+} from './src/services/mediaExtras';
 import { CompleteProfileModal } from './src/components/CompleteProfileModal';
 const DecifraResultScreen = lazy(() => import('./src/components/DecifraResultScreen'));
 const AdminDashboardModal = lazy(() =>
@@ -919,6 +926,9 @@ const App: React.FC = () => {
   const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [showAdminDashboard, setShowAdminDashboard] = useState(false);
+  const [artistTracks, setArtistTracks] = useState<ArtistTrackItem[]>([]);
+  const [loadingArtistTracks, setLoadingArtistTracks] = useState(false);
+  const [listeningAudio, setListeningAudio] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const musicSearchRequestId = useRef(0);
@@ -1041,7 +1051,7 @@ const App: React.FC = () => {
       }
       setSearchLoading(true);
       try {
-        const remote = await runUnifiedSearch(n, 'music');
+        const remote = await runUnifiedSearch(n, 'music', musicSearchType === 'artist' ? 'artist' : 'song');
         const pool = musicSearchType === 'track'
           ? [...QUICK_SUGGESTIONS.music.track, ...recentTracks]
           : [...QUICK_SUGGESTIONS.music.artist, ...recentArtists];
@@ -1150,9 +1160,22 @@ const App: React.FC = () => {
     return booksSearchResults.map((r) => ({ id: r.id, title: r.title, subtitle: r.year ? `${r.year} • referência` : booksSearchType === 'book' ? 'Livro sugerido' : 'Autor sugerido', poster: r.poster, kind: 'search' }));
   }, [booksQuery, booksShowHistory, booksSearchType, recentBooks, recentAuthors, booksSearchResults]);
 
-  const runMusicAnalysis = async () => {
-    const cleaned = normalize(query);
+  const runMusicAnalysis = async (overrideQuery?: string) => {
+    let cleaned = normalize(typeof overrideQuery === 'string' ? overrideQuery : query);
     if (!cleaned || musicLoading) return;
+
+    // Se o usuário colar um link do YouTube (ex.: artista independente), resolve título e canal automaticamente
+    if (isYoutubeUrl(cleaned)) {
+      setMusicLoading(true);
+      setToast('Identificando música do link do YouTube...');
+      const resolved = await resolveYoutubeTitle(cleaned);
+      if (resolved?.title) {
+        cleaned = resolved.author ? `${resolved.title} — ${resolved.author}` : resolved.title;
+        setQuery(cleaned);
+      }
+      setMusicLoading(false);
+    }
+
     const payload = {
       mediaCategory: "music",
       searchType: musicSearchType,
@@ -1170,6 +1193,13 @@ const App: React.FC = () => {
       const mode: AnalysisMode = musicMainFocus === 'emotion' ? 'reflexivo' : musicAnalysisType === "Interpretação geral" ? 'direto' : 'profundo';
       const result = await interpretMovie(cleaned, mode, 'musica', { ...payload, focusChip: payload.chipFocus });
       setMusicResult(result);
+      if (!result.perspectives || result.perspectives.length === 0) {
+        interpretThinkers(cleaned, mode, 'musica', result.info?.synopsis).then((perspectives) => {
+          if (perspectives.length > 0) {
+            setMusicResult((prev) => (prev ? { ...prev, perspectives } : prev));
+          }
+        });
+      }
       const hist = musicSearchType === 'track'
         ? [cleaned, ...recentTracks.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8)
         : [cleaned, ...recentArtists.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
@@ -1189,8 +1219,47 @@ const App: React.FC = () => {
     }
   };
 
-  const runMoviesAnalysis = async () => {
-    const cleaned = normalize(moviesQuery);
+  const handleLoadArtistTracks = async (artistName: string) => {
+    const clean = normalize(artistName);
+    if (!clean) return;
+    setLoadingArtistTracks(true);
+    try {
+      const res = await fetchArtistTopTracks(clean);
+      setArtistTracks(res.tracks || []);
+      if (!res.tracks?.length) {
+        setToast(`Não encontramos faixas listadas para "${clean}". Você pode decifrar o artista diretamente.`);
+      }
+    } finally {
+      setLoadingArtistTracks(false);
+    }
+  };
+
+  const handleListenMusic = async () => {
+    if (listeningAudio || musicLoading) return;
+    setListeningAudio(true);
+    setMusicError(null);
+    setToast('Ouvindo música ambiente por 5 segundos...');
+    try {
+      const res = await recordAndRecognizeAudio(5500);
+      if (res.found && res.title) {
+        const foundQuery = res.artist ? `${res.title} — ${res.artist}` : res.title;
+        setMusicSearchType('track');
+        setQuery(foundQuery);
+        setToast(`Música identificada: ${foundQuery}`);
+        setListeningAudio(false);
+        await runMusicAnalysis(foundQuery);
+        return;
+      }
+      setToast('Não foi possível identificar a música. Tente aproximar do som ou digite um trecho da letra.');
+    } catch (err: any) {
+      setMusicError(err?.message || 'Não foi possível usar o microfone agora.');
+    } finally {
+      setListeningAudio(false);
+    }
+  };
+
+  const runMoviesAnalysis = async (overrideQuery?: string) => {
+    const cleaned = normalize(typeof overrideQuery === 'string' ? overrideQuery : moviesQuery);
     if (!cleaned || moviesLoading) return;
     const payload = {
       mediaCategory: 'movies_series',
@@ -1216,6 +1285,13 @@ const App: React.FC = () => {
       const contentType: ContentType = moviesSearchType === 'movie' ? 'filme' : 'serie';
       const result = await interpretMovie(cleaned, mode, contentType, payload);
       setMoviesResult(result);
+      if (!result.perspectives || result.perspectives.length === 0) {
+        interpretThinkers(cleaned, mode, contentType, result.info?.synopsis).then((perspectives) => {
+          if (perspectives.length > 0) {
+            setMoviesResult((prev) => (prev ? { ...prev, perspectives } : prev));
+          }
+        });
+      }
       const hist = moviesSearchType === 'movie'
         ? [cleaned, ...recentMovies.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8)
         : [cleaned, ...recentSeries.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
@@ -1255,6 +1331,13 @@ const App: React.FC = () => {
       const mode: AnalysisMode = booksDepthMode === 'quick' ? 'direto' : booksAnalysisType === 'Contexto histórico e mensagem' ? 'reflexivo' : 'profundo';
       const result = await interpretMovie(cleaned, mode, 'livro', payload);
       setBooksResult(result);
+      if (!result.perspectives || result.perspectives.length === 0) {
+        interpretThinkers(cleaned, mode, 'livro', result.info?.synopsis).then((perspectives) => {
+          if (perspectives.length > 0) {
+            setBooksResult((prev) => (prev ? { ...prev, perspectives } : prev));
+          }
+        });
+      }
       const hist = booksSearchType === 'book'
         ? [cleaned, ...recentBooks.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8)
         : [cleaned, ...recentAuthors.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
@@ -1353,7 +1436,11 @@ const App: React.FC = () => {
           />
           <SearchInput
             value={query}
-            placeholder={musicSearchType === 'track' ? "Ex.: Bohemian Rhapsody, Trem Bala..." : "Ex.: Queen, Djavan, Adele..."}
+            placeholder={
+              musicSearchType === 'track'
+                ? "Música, trecho da letra ou link do YouTube..."
+                : "Digite o cantor/banda para ver as músicas..."
+            }
             loading={searchLoading}
             showCameraButton
             showSuggestions={(showResults || showHistory) && !musicLoading}
@@ -1361,7 +1448,11 @@ const App: React.FC = () => {
             onChange={(v) => {
               const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
               setQuery(n);
-              if (normalize(n).length === 0) { setShowResults(false); setShowHistory(false); }
+              if (normalize(n).length === 0) {
+                setShowResults(false);
+                setShowHistory(false);
+                setArtistTracks([]);
+              }
             }}
             onFocus={() => {
               const n = normalize(query);
@@ -1370,9 +1461,87 @@ const App: React.FC = () => {
               else if (n.length >= 2 && searchResults.length > 0) setShowResults(true);
             }}
             onBlur={() => window.setTimeout(() => { setShowResults(false); setShowHistory(false); }, 100)}
-            onSubmit={runMusicAnalysis}
-            onSelectSuggestion={(title, poster) => { setQuery(title); setSelectedMusicPoster(poster || null); setShowHistory(false); setShowResults(false); }}
+            onSubmit={() => runMusicAnalysis()}
+            onSelectSuggestion={(title, poster) => {
+              setQuery(title);
+              setSelectedMusicPoster(poster || null);
+              setShowHistory(false);
+              setShowResults(false);
+              if (musicSearchType === 'artist') {
+                handleLoadArtistTracks(title);
+              }
+            }}
           />
+
+          {/* Ações extras de Música: Captador de Som + Ver músicas do artista */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={listeningAudio || musicLoading}
+              onClick={handleListenMusic}
+              className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C1A477]/60 bg-[#FFFDF9] hover:bg-[#F7EFE4] px-3 py-2 text-xs font-semibold text-[#3A2E24] disabled:opacity-60 transition-colors"
+            >
+              <Music size={14} className={listeningAudio ? 'animate-pulse text-[#B91C1C]' : 'text-[#9E650F]'} />
+              <span>{listeningAudio ? 'Ouvindo som (5s)...' : 'Ouvir música tocando'}</span>
+            </button>
+            {musicSearchType === 'artist' && normalize(query).length >= 2 && (
+              <button
+                type="button"
+                disabled={loadingArtistTracks}
+                onClick={() => handleLoadArtistTracks(query)}
+                className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#29221B] hover:bg-[#3B3127] px-3 py-2 text-xs font-semibold text-[#E5D6BA] disabled:opacity-60 transition-colors"
+              >
+                <span>{loadingArtistTracks ? 'Buscando faixas...' : 'Ver músicas do artista'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Lista de Músicas do Cantor selecionado */}
+          {musicSearchType === 'artist' && artistTracks.length > 0 && (
+            <div className="rounded-xl border border-[#DED7CB] bg-[#FFFDF9] p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#9E650F]">
+                  Músicas encontradas ({artistTracks.length}) — toque para decifrar
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setArtistTracks([])}
+                  className="text-[11px] text-[#7A6855] underline"
+                >
+                  Fechar
+                </button>
+              </div>
+              <div className="max-h-44 overflow-y-auto space-y-1">
+                {artistTracks.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      const full = `${t.title} — ${t.artist}`;
+                      setMusicSearchType('track');
+                      setQuery(full);
+                      setSelectedMusicPoster(t.cover || null);
+                      setArtistTracks([]);
+                      runMusicAnalysis(full);
+                    }}
+                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[#F5EFE6] transition-colors"
+                  >
+                    {t.cover ? (
+                      <img src={t.cover} alt={t.title} className="w-8 h-8 rounded object-cover shrink-0" />
+                    ) : (
+                      <div className="w-8 h-8 rounded bg-[#29221B] flex items-center justify-center shrink-0">
+                        <Music size={13} className="text-[#C1A477]" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-[#1F1A17] truncate">{t.title}</p>
+                      <p className="text-[10px] text-[#7A6855] truncate">{t.artist}{t.album ? ` · ${t.album}` : ''}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <DropdownField label="Tipo de análise" value={musicAnalysisType} isOpen={showMusicDropdown} onToggle={() => setShowMusicDropdown((v) => !v)} options={MUSIC_ANALYSIS_TYPES} onSelect={(v) => { setMusicAnalysisType(v as MusicAnalysisTypeOption); setShowMusicDropdown(false); }} />
           <div>
             <label className="block text-[#3A2E24] text-lg serif mb-1.5">Foco</label>
@@ -1499,6 +1668,11 @@ const App: React.FC = () => {
           bannerImage={MOVIES_HERO_URL}
           artistImage={selectedMoviePoster || PREMIUM_AVATAR_URL}
           mediaType="movie"
+          isSeries={moviesSearchType === 'series'}
+          onSelectRelatedQuery={(nextTitle) => {
+            setMoviesQuery(nextTitle);
+            runMoviesAnalysis(nextTitle);
+          }}
         />
       )}
       {!moviesResult && (

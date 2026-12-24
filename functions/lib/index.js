@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.adminUpdateUserPlan = exports.getAdminDashboard = exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretMovie = void 0;
+exports.recognizeAudio = exports.getArtistTopTracks = exports.getSeriesSeasons = exports.getMovieFranchise = exports.adminUpdateUserPlan = exports.getAdminDashboard = exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretThinkers = exports.interpretMovie = void 0;
 const app_1 = require("firebase-admin/app");
 const v2_1 = require("firebase-functions/v2");
 // Define região padrão para todas as Cloud Functions
@@ -8,6 +8,7 @@ const v2_1 = require("firebase-functions/v2");
 (0, app_1.initializeApp)();
 var gemini_1 = require("./gemini");
 Object.defineProperty(exports, "interpretMovie", { enumerable: true, get: function () { return gemini_1.interpretMovie; } });
+Object.defineProperty(exports, "interpretThinkers", { enumerable: true, get: function () { return gemini_1.interpretThinkers; } });
 var tmdb_1 = require("./tmdb");
 Object.defineProperty(exports, "tmdbSearch", { enumerable: true, get: function () { return tmdb_1.tmdbSearch; } });
 var omdb_1 = require("./omdb");
@@ -28,4 +29,10 @@ Object.defineProperty(exports, "deleteAccount", { enumerable: true, get: functio
 var adminDashboard_1 = require("./adminDashboard");
 Object.defineProperty(exports, "getAdminDashboard", { enumerable: true, get: function () { return adminDashboard_1.getAdminDashboard; } });
 Object.defineProperty(exports, "adminUpdateUserPlan", { enumerable: true, get: function () { return adminDashboard_1.adminUpdateUserPlan; } });
+// Plano 2 — Franquias, Séries (Temporadas/Episódios), Top Músicas por Artista e Captador de Som
+var mediaExtras_1 = require("./mediaExtras");
+Object.defineProperty(exports, "getMovieFranchise", { enumerable: true, get: function () { return mediaExtras_1.getMovieFranchise; } });
+Object.defineProperty(exports, "getSeriesSeasons", { enumerable: true, get: function () { return mediaExtras_1.getSeriesSeasons; } });
+Object.defineProperty(exports, "getArtistTopTracks", { enumerable: true, get: function () { return mediaExtras_1.getArtistTopTracks; } });
+Object.defineProperty(exports, "recognizeAudio", { enumerable: true, get: function () { return mediaExtras_1.recognizeAudio; } });
 //# sourceMappingURL=index.js.map

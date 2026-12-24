@@ -350,14 +350,26 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
 
   const curiositiesList = useMemo(() => {
     const items: string[] = [];
-    (result.hiddenElements || []).forEach((el) => {
-      if (clean(el)) items.push(el);
-    });
-    (result.symbols || []).forEach((sym) => {
-      if (clean(sym.name) && clean(sym.representation)) {
-        items.push(`${sym.name}: ${sym.representation}`);
-      }
-    });
+    if (Array.isArray(result.curiosities) && result.curiosities.length > 0) {
+      result.curiosities.forEach((c) => {
+        const t = clean(c.title);
+        const d = clean(c.detail);
+        if (t && d) items.push(`${t}: ${d}`);
+        else if (d || t) items.push(d || t);
+      });
+    }
+    if (items.length < 5) {
+      (result.hiddenElements || []).forEach((el) => {
+        if (clean(el)) items.push(el);
+      });
+    }
+    if (items.length < 5) {
+      (result.symbols || []).forEach((sym) => {
+        if (clean(sym.name) && clean(sym.representation)) {
+          items.push(`${sym.name}: ${sym.representation}`);
+        }
+      });
+    }
     return items.slice(0, 6);
   }, [result]);
 

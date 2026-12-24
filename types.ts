@@ -117,6 +117,11 @@ export interface DashboardMeta {
   actTitles?: string[];
 }
 
+export interface CuriosityItem {
+  title: string;
+  detail: string;
+}
+
 export interface MovieAnalysis {
   info: MovieInfo;
   ratings: Rating[];
@@ -134,5 +139,8 @@ export interface MovieAnalysis {
   realLifeStory: RealLifeStory;
   synthesis: Synthesis; // Layer 9
   perspectives: ThinkerPerspective[]; // Layer 10
+  curiosities?: CuriosityItem[];
+  lyrics?: string;
+  groundingSource?: string;
   dashboardMeta?: DashboardMeta;
 }

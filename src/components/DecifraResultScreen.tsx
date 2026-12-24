@@ -18,6 +18,7 @@ import {
 import { MovieAnalysis } from '../../types';
 import { fetchDynamicImage, getCachedImage, setCachedImage } from '../core/image-search';
 import { DecifraFullDashboard } from './DecifraFullDashboard';
+import { MediaExtrasPanel } from './MediaExtrasPanel';
 
 type SectionItem = {
   id: string;
@@ -35,6 +36,8 @@ interface MusicResultScreenProps {
   bannerImage: string;
   artistImage: string;
   mediaType?: 'movie' | 'book' | 'music';
+  isSeries?: boolean;
+  onSelectRelatedQuery?: (nextQuery: string) => void;
 }
 
 const cleanText = (text?: string, fallback = 'Conteúdo indisponível no momento.') => {
@@ -78,7 +81,16 @@ const resolveThinkerMeta = (name?: string) => {
   };
 };
 
-const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, onNewSearch, bannerImage, artistImage, mediaType }) => {
+const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
+  result,
+  title,
+  onNewSearch,
+  bannerImage,
+  artistImage,
+  mediaType,
+  isSeries = false,
+  onSelectRelatedQuery,
+}) => {
   const [topSectionId, setTopSectionId] = useState<string>('resumo');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('essencia');
   const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
@@ -203,6 +215,9 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
     ].join(' ');
     const characters = result.characters?.map((c) => `${c.name} (${c.dramaticFunction}): ${c.description}`).join(' ') || '';
     const perspectives = result.perspectives?.map((p) => p.name).join(', ') || '';
+    const curiositiesText = (result.curiosities || [])
+      .map((c, idx) => `${idx + 1}. ${c.title}: ${c.detail}`)
+      .join(' ');
 
     const topResumoDetail = cleanText(
       [result.exegesis?.centralThesis, result.info?.synopsis, result.whyWatch, result.info?.whereToWatch ? `Onde encontrar: ${result.info.whereToWatch}.` : '']
@@ -222,6 +237,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
       { id: 'analise', title: 'Análise', subtitle: 'Estrutura e recursos.', detail: cleanText([result.info?.synopsis, ...(result.exegesis?.nuances || [])].filter(Boolean).join(' ')), icon: Search },
       { id: 'arquetipos', title: 'Arquétipos e Personagens', subtitle: 'Papéis e símbolos.', detail: cleanText(characters), icon: Users },
       { id: 'simbologia', title: 'Simbologia e Mensagens Ocultas', subtitle: 'Significados profundos.', detail: cleanText([symbols, ...(result.hiddenElements || [])].filter(Boolean).join(' ')), icon: Eye },
+      { id: 'curiosidades', title: '5 Curiosidades', subtitle: 'Bastidores e fatos verificados.', detail: cleanText(curiositiesText || (result.hiddenElements || []).join(' ')), icon: Sparkles },
       { id: 'conflitos', title: 'Conflitos e Dilemas', subtitle: 'Tensões e contrapontos.', detail: cleanText(conflicts), icon: Heart },
       { id: 'licoes', title: 'Lições e Reflexões', subtitle: 'Aprendizados centrais.', detail: cleanText(lessons), icon: BookOpen },
       { id: 'leituras', title: 'Leituras Alternativas', subtitle: 'Outras perspectivas.', detail: cleanText([result.alternativeReadings?.psychological, result.alternativeReadings?.philosophical, result.alternativeReadings?.spiritual].filter(Boolean).join(' ')), icon: Target },
@@ -418,6 +434,15 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                   )}
                 </div>
               </section>
+
+              <MediaExtrasPanel
+                title={title}
+                creator={result.info?.director || result.info?.author}
+                mediaType={mediaType}
+                isSeries={isSeries}
+                lyrics={result.lyrics}
+                onSelectQuery={onSelectRelatedQuery}
+              />
             </>
           )}
 
@@ -484,6 +509,17 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                     </button>
                   </div>
 
+                  {(!result.perspectives || result.perspectives.length === 0) ? (
+                    <div className="rounded-xl border border-[#EADBC8] bg-white p-5 text-center space-y-2">
+                      <div className="mx-auto h-6 w-6 rounded-full border-2 border-[#C8871A] border-t-transparent animate-spin" />
+                      <p className="serif text-sm font-bold text-[#1F1A17]">
+                        Convocando os 10 grandes pensadores...
+                      </p>
+                      <p className="text-xs text-[#6B5A49]">
+                        As visões filosóficas estão sendo geradas em segundo plano com base nos fatos da obra.
+                      </p>
+                    </div>
+                  ) : (
                   <div className={`grid grid-cols-1 ${isForceMobile ? '' : 'md:grid-cols-2'} gap-1.5`}>
                     {result.perspectives?.map((p, idx) => {
                       const meta = resolveThinkerMeta(p.name);
@@ -515,6 +551,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({ result, title, 
                       );
                     })}
                   </div>
+                  )}
                 </>
               ) : (
                 <div className="flex flex-col">

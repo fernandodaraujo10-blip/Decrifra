@@ -6,7 +6,7 @@ setGlobalOptions({ region: "southamerica-east1" });
 
 initializeApp();
 
-export { interpretMovie } from "./gemini";
+export { interpretMovie, interpretThinkers } from "./gemini";
 export { tmdbSearch } from "./tmdb";
 export { omdbSearch } from "./omdb";
 
@@ -21,3 +21,11 @@ export { deleteAccount } from "./deleteAccount";
 
 // Painel do Gestor (Admin)
 export { getAdminDashboard, adminUpdateUserPlan } from "./adminDashboard";
+
+// Plano 2 — Franquias, Séries (Temporadas/Episódios), Top Músicas por Artista e Captador de Som
+export {
+  getMovieFranchise,
+  getSeriesSeasons,
+  getArtistTopTracks,
+  recognizeAudio,
+} from "./mediaExtras";

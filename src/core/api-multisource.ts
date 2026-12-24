@@ -4,10 +4,21 @@ import {
     normalizeGoogleBook,
     normalizeOpenLibrary,
     normalizeItunesTrack,
+    normalizeLrclibTrack,
 } from './normalizer';
 import { UnifiedSearchResult } from './types';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
+
+async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+        return await fetch(url, controller ? { signal: controller.signal } : undefined);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+}
 
 export async function searchTMDB(query: string): Promise<UnifiedSearchResult[]> {
     if (!query) return [];
@@ -38,14 +49,15 @@ export async function searchOMDb(query: string): Promise<UnifiedSearchResult[]> 
 export async function searchBooksGoogle(query: string): Promise<UnifiedSearchResult[]> {
     if (!query) return [];
     try {
-        const res = await fetch(
-            `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=6`
+        // Timeout curto (1.8s) para que um eventual 429/lentidão nunca atrase a Open Library
+        const res = await fetchWithTimeout(
+            `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=6`,
+            1800
         );
         if (!res.ok) return [];
         const data = await res.json();
         return (data.items || []).map(normalizeGoogleBook);
-    } catch (e) {
-        console.error("Google Books Search Error:", e);
+    } catch {
         return [];
     }
 }
@@ -53,29 +65,49 @@ export async function searchBooksGoogle(query: string): Promise<UnifiedSearchRes
 export async function searchBooksOpenLibrary(query: string): Promise<UnifiedSearchResult[]> {
     if (!query) return [];
     try {
-        const res = await fetch(
-            `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=6`
+        const res = await fetchWithTimeout(
+            `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=6`,
+            3500
         );
         if (!res.ok) return [];
         const data = await res.json();
         return (data.docs || []).map(normalizeOpenLibrary);
-    } catch (e) {
-        console.error("Open Library Search Error:", e);
+    } catch {
         return [];
     }
 }
 
-export async function searchMusicItunes(query: string): Promise<UnifiedSearchResult[]> {
+export async function searchMusicItunes(
+    query: string,
+    subType: 'song' | 'artist' = 'song'
+): Promise<UnifiedSearchResult[]> {
     if (!query) return [];
     try {
-        const res = await fetch(
-            `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=6`
+        const entity = subType === 'artist' ? 'musicArtist' : 'song';
+        const res = await fetchWithTimeout(
+            `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=${entity}&limit=6`,
+            3000
         );
         if (!res.ok) return [];
         const data = await res.json();
         return (data.results || []).map(normalizeItunesTrack);
-    } catch (e) {
-        console.error("iTunes Search Error:", e);
+    } catch {
+        return [];
+    }
+}
+
+export async function searchMusicLrclib(query: string): Promise<UnifiedSearchResult[]> {
+    if (!query || query.trim().length < 3) return [];
+    try {
+        const res = await fetchWithTimeout(
+            `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`,
+            2000
+        );
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!Array.isArray(data)) return [];
+        return data.slice(0, 5).map(normalizeLrclibTrack);
+    } catch {
         return [];
     }
 }

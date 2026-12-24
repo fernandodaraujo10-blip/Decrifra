@@ -56,12 +56,24 @@ export function normalizeOpenLibrary(item: any): UnifiedSearchResult {
 
 export function normalizeItunesTrack(item: any): UnifiedSearchResult {
     return {
-        id: `itunes-${item.trackId || item.collectionId}`,
+        id: `itunes-${item.trackId || item.artistId || item.collectionId}`,
         source: 'itunes',
-        title: item.trackName || item.collectionName || 'Faixa desconhecida',
+        title: item.trackName || item.artistName || item.collectionName || 'Faixa desconhecida',
         year: (item.releaseDate || '').split('-')[0],
         type: 'music',
         poster: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb', '300x300bb') : null,
+        authorOrArtist: item.trackName ? item.artistName || undefined : item.primaryGenreName || 'Artista',
+    };
+}
+
+export function normalizeLrclibTrack(item: any): UnifiedSearchResult {
+    return {
+        id: `lrclib-${item.id || `${item.trackName}-${item.artistName}`}`,
+        source: 'itunes',
+        title: item.trackName || item.name || 'Música',
+        year: '',
+        type: 'music',
+        poster: null,
         authorOrArtist: item.artistName || undefined,
     };
 }

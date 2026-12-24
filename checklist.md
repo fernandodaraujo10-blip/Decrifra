@@ -54,7 +54,9 @@
 - [x] Cadastrar **Decifra Da Vinci** (`com.fertaisetech.decifradavinci`) no Google Play Console e concluir 10/11 tarefas (Política de Privacidade, Login, Anúncios, Classificação 14+, Público-alvo 13+, Segurança dos dados, Apps gov., Financeiro, Saúde, Categoria/Contato) + gerar banner `1024×500` e atualizar projeto Android TWA via Bubblewrap
 - [x] Gerar `android.keystore` (alias `decifra-upload`), compilar via Gradle e assinar `app-release-bundle.aab` em `C:\Users\famil\Desktop\play-store-upload\app-release-bundle.aab`
 - [x] Cadastrar lista **"Testadores Decifra Da Vinci"** (25 e-mails) + Brasil + e-mail de feedback em **Teste fechado - Alpha** no Google Play Console
-- [ ] Subir `C:\Users\famil\Desktop\play-store-upload\app-release-bundle.aab` na tela **Editar versão** (já aberta), enviar para revisão do Google e colar o SHA-256 do Play App Signing em `assetlinks.json`
+- [x] Subir `app-release-bundle.aab` (`1.0.0 (1)`, SDK 36) no **Teste fechado - Alpha** e atualizar `public/.well-known/assetlinks.json` com o SHA-256 do Play App Signing (`DE:C3:6E:...64:1A`) + deploy no Firebase Hosting
+- [x] Concluir Declaração de ID de publicidade (`Não`) e **enviar Teste Fechado (Alpha — Versão 1.0.0 (1), 25 testadores, Brasil) para revisão do Google** em 24/12/2026
+- [ ] Aguardar aprovação da revisão do Teste Fechado, enviar o link de participação aos 25 testadores e cumprir os 14 dias contínuos (mín. 12 testadores) para liberar **Produção**
 - [x] Barra superior de predefinições de tela (`DevicePreviewShell`: Xiaomi Poco X4 Pro `393×873`, iPhone 16 `393×852`, Samsung Galaxy Tab S6 `800×1280` e Desktop) para visualização local fiel em diferentes dispositivos
 - [x] Corrigir corte/truncamento de título e subtítulo no cabeçalho detalhado das seções (`DecifraResultScreen.tsx`) e compactar botão "Voltar" no mobile
 - [x] Implementar Fase 1 (Desktop) do **Dashboard Completo Editorial** (`DecifraFullDashboard.tsx`) com botão ao lado de Compartilhar, 7 seções temáticas, caderno interativo (`localStorage`) e suporte a Imprimir/PDF
@@ -74,3 +76,13 @@
 - [x] Integrar Painel do Gestor (exclusivo para `familiaaraujoft@gmail.com`) e Perfil Completo no `App.tsx`
 - [x] Atualizar `politica-de-privacidade.html` e `android-twa/PLAY_STORE_CHECKLIST.md` (Data Safety: Telefone/WhatsApp + Foto de perfil)
 - [x] Fazer `firebase deploy` (Hosting + Functions + Firestore Rules) para publicar o Painel do Gestor, Perfil Completo, `deleteAccount`, `verifyPlayPurchase` e telemetria de pesquisas em `https://decifra-premium.web.app`
+
+## [2026-12-24] Plano 1 — Motor de Pesquisa Rápido, Grounding Factual e 5 Curiosidades
+
+- [x] Remover trava oculta de 3 buscas/dia do autocomplete (`src/core/search-engine.ts`), proteger Google Books com timeout curto contra `429`, suportar busca por Artista no iTunes e adicionar LRCLIB no autocomplete musical
+- [x] Criar módulo de Grounding Factual (`functions/src/grounding.ts`): busca sinopse/elenco no TMDB, letra real no LRCLIB + metadados no Deezer e ficha na Open Library antes de chamar a IA
+- [x] Reescrever prompt anti-enrolação e dividir `functions/src/gemini.ts` em **2 Etapas** (`interpretMovie` rápido com `thinkingBudget: 0` + **5 Curiosidades Verificadas** e `interpretThinkers` em segundo plano para os 10 pensadores)
+- [x] Exibir **5 Curiosidades** no `DecifraResultScreen.tsx` e no `DecifraFullDashboard.tsx` + loading progressivo na aba Visões
+- [x] Fazer `firebase deploy` (Hosting + 6 Cloud Functions) publicando **Plano 1 + Plano 2** em `https://decifra-premium.web.app`
+- [x] **Plano 2 concluído:** Franquias/Trilogias (`getMovieFranchise`), Séries por Temporada e Episódio (`getSeriesSeasons`), Lista de músicas por Cantor (`getArtistTopTracks` via Deezer), YouTube + Letra completa na tela (`MediaExtrasPanel`), colar link do YouTube na busca e Captador de Som (`recognizeAudio`)
+- [ ] *(Opcional)* Configurar chave `AUDD_API_TOKEN` nas variáveis do Firebase Functions para ativar o reconhecimento de áudio ambiente em produção
