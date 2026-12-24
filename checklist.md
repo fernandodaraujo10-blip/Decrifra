@@ -53,7 +53,8 @@
 - [ ] Configurar `PLAY_SERVICE_ACCOUNT_JSON` e fazer `firebase deploy --only functions`
 - [x] Cadastrar **Decifra Da Vinci** (`com.fertaisetech.decifradavinci`) no Google Play Console e concluir 10/11 tarefas (Política de Privacidade, Login, Anúncios, Classificação 14+, Público-alvo 13+, Segurança dos dados, Apps gov., Financeiro, Saúde, Categoria/Contato) + gerar banner `1024×500` e atualizar projeto Android TWA via Bubblewrap
 - [x] Gerar `android.keystore` (alias `decifra-upload`), compilar via Gradle e assinar `app-release-bundle.aab` em `C:\Users\famil\Desktop\play-store-upload\app-release-bundle.aab`
-- [ ] Subir as 5 imagens em **Detalhes do app** (fechar 11/11), subir `app-release-bundle.aab` no **Teste Fechado (Brasil, 15–20 testadores)** e colar o SHA-256 do Play App Signing em `assetlinks.json`
+- [x] Cadastrar lista **"Testadores Decifra Da Vinci"** (25 e-mails) + Brasil + e-mail de feedback em **Teste fechado - Alpha** no Google Play Console
+- [ ] Subir `C:\Users\famil\Desktop\play-store-upload\app-release-bundle.aab` na tela **Editar versão** (já aberta), enviar para revisão do Google e colar o SHA-256 do Play App Signing em `assetlinks.json`
 - [x] Barra superior de predefinições de tela (`DevicePreviewShell`: Xiaomi Poco X4 Pro `393×873`, iPhone 16 `393×852`, Samsung Galaxy Tab S6 `800×1280` e Desktop) para visualização local fiel em diferentes dispositivos
 - [x] Corrigir corte/truncamento de título e subtítulo no cabeçalho detalhado das seções (`DecifraResultScreen.tsx`) e compactar botão "Voltar" no mobile
 - [x] Implementar Fase 1 (Desktop) do **Dashboard Completo Editorial** (`DecifraFullDashboard.tsx`) com botão ao lado de Compartilhar, 7 seções temáticas, caderno interativo (`localStorage`) e suporte a Imprimir/PDF

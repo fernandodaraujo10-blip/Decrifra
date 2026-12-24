@@ -1,17 +1,34 @@
 @import "tailwindcss";
 
-:root {
+:root,
+.theme-dark {
   --sat: env(safe-area-inset-top);
   --sab: env(safe-area-inset-bottom);
 
-  /* Paleta Oficial — DECIFRA DA VINCI */
+  /* Paleta Oficial — DECIFRA DA VINCI (Escuro Padrão) */
   --dv-bg: #181511;
   --dv-surface: #29221B;
   --dv-surface-elevated: #332A22;
-  --dv-border: rgba(193, 164, 119, 0.24);
+  --dv-nav-bg: #211C16;
+  --dv-icon-bg: #181511;
+  --dv-border: rgba(193, 164, 119, 0.28);
   --dv-primary: #C1A477;
   --dv-text: #E5D6BA;
   --dv-text-muted: #AA9980;
+  --dv-accent: #642D2D;
+}
+
+.theme-light {
+  /* Paleta Alternativa — Pergaminho Clássico (Alto Contraste) */
+  --dv-bg: #F2ECE1;
+  --dv-surface: #FFFDF8;
+  --dv-surface-elevated: #F7F1E5;
+  --dv-nav-bg: #FAF5EC;
+  --dv-icon-bg: #F4ECE0;
+  --dv-border: #D9CEBC;
+  --dv-primary: #8C6223;
+  --dv-text: #231B14;
+  --dv-text-muted: #5C4E41;
   --dv-accent: #642D2D;
 }
 
@@ -46,7 +63,7 @@ h4,
 .dv-parchment-texture {
   background-image:
     radial-gradient(circle at 18% 15%, rgba(193, 164, 119, 0.08), transparent 45%),
-    radial-gradient(circle at 82% 80%, rgba(100, 45, 45, 0.14), transparent 50%);
+    radial-gradient(circle at 82% 80%, rgba(100, 45, 45, 0.12), transparent 50%);
 }
 
 .dv-card {
@@ -60,7 +77,12 @@ h4,
   color: var(--dv-text);
 }
 
-.theme-dark nav {
-  background: #211C16 !important;
+.theme-light .mobile-shell {
+  background: var(--dv-bg) !important;
+  color: var(--dv-text);
+}
+
+nav {
+  background: var(--dv-nav-bg) !important;
   border-color: var(--dv-border) !important;
 }
