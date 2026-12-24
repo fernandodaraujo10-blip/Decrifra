@@ -29,3 +29,6 @@ export {
   getArtistTopTracks,
   recognizeAudio,
 } from "./mediaExtras";
+
+// Proxy CORS de imagens para exportação fiel de PDF com pôsteres e cenas
+export { imageProxy } from "./imageProxy";

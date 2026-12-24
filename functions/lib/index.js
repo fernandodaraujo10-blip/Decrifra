@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recognizeAudio = exports.getArtistTopTracks = exports.getSeriesSeasons = exports.getMovieFranchise = exports.adminUpdateUserPlan = exports.getAdminDashboard = exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretThinkers = exports.interpretMovie = void 0;
+exports.imageProxy = exports.recognizeAudio = exports.getArtistTopTracks = exports.getSeriesSeasons = exports.getMovieFranchise = exports.adminUpdateUserPlan = exports.getAdminDashboard = exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretThinkers = exports.interpretMovie = void 0;
 const app_1 = require("firebase-admin/app");
 const v2_1 = require("firebase-functions/v2");
 // Define região padrão para todas as Cloud Functions
@@ -35,4 +35,7 @@ Object.defineProperty(exports, "getMovieFranchise", { enumerable: true, get: fun
 Object.defineProperty(exports, "getSeriesSeasons", { enumerable: true, get: function () { return mediaExtras_1.getSeriesSeasons; } });
 Object.defineProperty(exports, "getArtistTopTracks", { enumerable: true, get: function () { return mediaExtras_1.getArtistTopTracks; } });
 Object.defineProperty(exports, "recognizeAudio", { enumerable: true, get: function () { return mediaExtras_1.recognizeAudio; } });
+// Proxy CORS de imagens para exportação fiel de PDF com pôsteres e cenas
+var imageProxy_1 = require("./imageProxy");
+Object.defineProperty(exports, "imageProxy", { enumerable: true, get: function () { return imageProxy_1.imageProxy; } });
 //# sourceMappingURL=index.js.map

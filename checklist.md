@@ -56,7 +56,8 @@
 - [x] Cadastrar lista **"Testadores Decifra Da Vinci"** (25 e-mails) + Brasil + e-mail de feedback em **Teste fechado - Alpha** no Google Play Console
 - [x] Subir `app-release-bundle.aab` (`1.0.0 (1)`, SDK 36) no **Teste fechado - Alpha** e atualizar `public/.well-known/assetlinks.json` com o SHA-256 do Play App Signing (`DE:C3:6E:...64:1A`) + deploy no Firebase Hosting
 - [x] Concluir Declaração de ID de publicidade (`Não`) e **enviar Teste Fechado (Alpha — Versão 1.0.0 (1), 25 testadores, Brasil) para revisão do Google** em 24/12/2026
-- [ ] Aguardar aprovação da revisão do Teste Fechado, enviar o link de participação aos 25 testadores e cumprir os 14 dias contínuos (mín. 12 testadores) para liberar **Produção**
+- [x] **Teste Fechado (Alpha) APROVADO E PUBLICADO** pelo Google Play em 24/12/2026 (`1.0.0 (1)`, links ativos para os 25 testadores)
+- [ ] Enviar o link aos 25 testadores e cumprir os 14 dias contínuos (mín. 12 testadores) para liberar **Produção**
 - [x] Barra superior de predefinições de tela (`DevicePreviewShell`: Xiaomi Poco X4 Pro `393×873`, iPhone 16 `393×852`, Samsung Galaxy Tab S6 `800×1280` e Desktop) para visualização local fiel em diferentes dispositivos
 - [x] Corrigir corte/truncamento de título e subtítulo no cabeçalho detalhado das seções (`DecifraResultScreen.tsx`) e compactar botão "Voltar" no mobile
 - [x] Implementar Fase 1 (Desktop) do **Dashboard Completo Editorial** (`DecifraFullDashboard.tsx`) com botão ao lado de Compartilhar, 7 seções temáticas, caderno interativo (`localStorage`) e suporte a Imprimir/PDF
@@ -94,3 +95,4 @@
 - [x] Ajustar textos mobile (`Fechar` sem `(Esc)`, `E-mail`) e feedback do botão `Idioma` (mantendo textos da Loja conforme solicitado)
 - [x] Atualizar e-mails de gestor para `fernando.daraujo10@gmail.com` e `fertaisetech@gmail.com` no frontend e backend
 - [x] Publicar atualização no Firebase Hosting e fazer `git commit` + `git push origin main`
+- [x] PDF do Dashboard com imagens reais (`functions/src/imageProxy.ts` + `src/core/pdf-image-loader.ts` + pôster, backdrop, cenas de narrativa/bastidores, logo e retratos dos pensadores em `DecifraFullDashboard.tsx`)
