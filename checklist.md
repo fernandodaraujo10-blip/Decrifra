@@ -73,7 +73,7 @@
 - [x] Reforçar `firestore.rules` bloqueando escrita direta pelo cliente em `totalSearches`, `paymentProvider` e `voucherNote`
 - [x] Criar `src/services/userProfile.ts` (máscara WhatsApp, redimensionamento de foto 256×256, sincronização com Google Auth) e `src/components/CompleteProfileModal.tsx`
 - [x] Criar Dashboard Admin responsivo Desktop/Mobile (`src/components/AdminDashboardModal.tsx`) com KPIs, ranking de obras, templates editáveis de WhatsApp, liberação de voucher e exportação CSV
-- [x] Integrar Painel do Gestor (exclusivo para `familiaaraujoft@gmail.com`) e Perfil Completo no `App.tsx`
+- [x] Integrar Painel do Gestor (exclusivo para `fernando.daraujo10@gmail.com` e `fertaisetech@gmail.com`) e Perfil Completo no `App.tsx`
 - [x] Atualizar `politica-de-privacidade.html` e `android-twa/PLAY_STORE_CHECKLIST.md` (Data Safety: Telefone/WhatsApp + Foto de perfil)
 - [x] Fazer `firebase deploy` (Hosting + Functions + Firestore Rules) para publicar o Painel do Gestor, Perfil Completo, `deleteAccount`, `verifyPlayPurchase` e telemetria de pesquisas em `https://decifra-premium.web.app`
 
@@ -86,3 +86,11 @@
 - [x] Fazer `firebase deploy` (Hosting + 6 Cloud Functions) publicando **Plano 1 + Plano 2** em `https://decifra-premium.web.app`
 - [x] **Plano 2 concluído:** Franquias/Trilogias (`getMovieFranchise`), Séries por Temporada e Episódio (`getSeriesSeasons`), Lista de músicas por Cantor (`getArtistTopTracks` via Deezer), YouTube + Letra completa na tela (`MediaExtrasPanel`), colar link do YouTube na busca e Captador de Som (`recognizeAudio`)
 - [ ] *(Opcional)* Configurar chave `AUDD_API_TOKEN` nas variáveis do Firebase Functions para ativar o reconhecimento de áudio ambiente em produção
+
+## [2026-12-24] QA Mobile (Poco X4 Pro 393×873), Estabilidade e Sincronização Git
+
+- [x] Corrigir cache do Service Worker (`public/sw.js` `decifra-vinci-v6`, `no-store` em navegação SPA e proteção para `/assets/`) + `lazyWithRetry` no `App.tsx` (elimina erro de chunk após deploy)
+- [x] Corrigir letras invisíveis no modal **Sobre o app**, contraste do botão `INTERPRETAR AGORA` desabilitado e botão **Reportar conteúdo gerado por IA**
+- [x] Ajustar textos mobile (`Fechar` sem `(Esc)`, `E-mail`) e feedback do botão `Idioma` (mantendo textos da Loja conforme solicitado)
+- [x] Atualizar e-mails de gestor para `fernando.daraujo10@gmail.com` e `fertaisetech@gmail.com` no frontend e backend
+- [x] Publicar atualização no Firebase Hosting e fazer `git commit` + `git push origin main`

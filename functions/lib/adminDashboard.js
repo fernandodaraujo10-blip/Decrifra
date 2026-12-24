@@ -4,7 +4,7 @@ exports.adminUpdateUserPlan = exports.getAdminDashboard = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const firestore_1 = require("firebase-admin/firestore");
 const auth_1 = require("firebase-admin/auth");
-const DEFAULT_ADMIN_EMAILS = ["familiaaraujoft@gmail.com"];
+const DEFAULT_ADMIN_EMAILS = ["fernando.daraujo10@gmail.com", "fertaisetech@gmail.com"];
 function getAdminEmails() {
     const extra = (process.env.ADMIN_EMAILS || "")
         .split(",")

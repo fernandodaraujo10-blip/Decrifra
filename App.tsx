@@ -72,8 +72,28 @@ import {
   type ArtistTrackItem,
 } from './src/services/mediaExtras';
 import { CompleteProfileModal } from './src/components/CompleteProfileModal';
-const DecifraResultScreen = lazy(() => import('./src/components/DecifraResultScreen'));
-const AdminDashboardModal = lazy(() =>
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    try {
+      const mod = await factory();
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('decifra_chunk_reloaded');
+      }
+      return mod;
+    } catch (err) {
+      if (typeof window !== 'undefined' && !sessionStorage.getItem('decifra_chunk_reloaded')) {
+        sessionStorage.setItem('decifra_chunk_reloaded', '1');
+        window.location.reload();
+      }
+      throw err;
+    }
+  });
+}
+
+const DecifraResultScreen = lazyWithRetry(() => import('./src/components/DecifraResultScreen'));
+const AdminDashboardModal = lazyWithRetry(() =>
   import('./src/components/AdminDashboardModal').then((m) => ({ default: m.AdminDashboardModal }))
 );
 
@@ -512,7 +532,7 @@ const SearchInput: React.FC<{
             onClick={onBlur}
             className="font-semibold text-[#8D621F] hover:underline"
           >
-            Fechar (Esc)
+            Fechar
           </button>
         </div>
         <div className="max-h-60 overflow-y-auto">
@@ -587,7 +607,7 @@ const ChipsRow: React.FC<{ chips: string[]; value: string | null; onChange: (val
 );
 
 const InterpretButton: React.FC<{ disabled: boolean; loading: boolean; onClick: () => void; label?: string }> = ({ disabled, loading, onClick, label = "INTERPRETAR AGORA" }) => (
-  <button disabled={disabled} onClick={onClick} className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#C99022] via-[#DCA63A] to-[#B87A17] text-white text-sm font-semibold tracking-wide shadow-[0_10px_22px_rgba(179,123,22,0.32)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+  <button disabled={disabled} onClick={onClick} className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#C99022] via-[#DCA63A] to-[#B87A17] text-[#181511] text-sm font-bold tracking-wide shadow-[0_10px_22px_rgba(179,123,22,0.32)] disabled:opacity-75 disabled:bg-none disabled:bg-[#4A4035] disabled:text-[#E5D6BA] disabled:cursor-not-allowed flex items-center justify-center gap-2">
     {loading ? "DECIFRANDO..." : <><Sparkles size={16} strokeWidth={2} />{label}</>}
   </button>
 );
@@ -1899,7 +1919,15 @@ const App: React.FC = () => {
           <SettingsRow icon={<User size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Conta" subtitle="Gerencie seus dados e assinatura" onClick={() => setShowAccountModal(true)} />
           <SettingsRow icon={<Bell size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Notificações" subtitle="Receba alertas e novidades" right={<ToggleSwitch checked={notificationsEnabled} onChange={setNotificationsEnabled} />} />
           <SettingsRow icon={<Moon size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Tema" subtitle="Escolha entre claro ou escuro" right={<ToggleSwitch checked={themeMode === 'dark'} onChange={(v) => setThemeMode(v ? 'dark' : 'light')} />} />
-          <SettingsRow icon={<Languages size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Idioma" subtitle={language} onClick={() => setLanguage('Português (Brasil)')} />
+          <SettingsRow
+            icon={<Languages size={16} strokeWidth={1.5} className="text-[#8A7763]" />}
+            title="Idioma"
+            subtitle={language}
+            onClick={() => {
+              setLanguage('Português (Brasil)');
+              setToast('Idioma atual: Português (Brasil)');
+            }}
+          />
           <SettingsRow icon={<Shield size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Privacidade" subtitle="Gerencie sua privacidade e dados" onClick={() => setShowPrivacyModal(true)} />
           <SettingsRow icon={<RotateCcw size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Restaurar compras" subtitle="Recupere suas compras anteriores" onClick={handleRestorePurchases} />
           <SettingsRow icon={<CircleHelp size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Ajuda" subtitle="Dúvidas frequentes e suporte" onClick={openSupport} />
@@ -2291,7 +2319,7 @@ const App: React.FC = () => {
                 </div>
               </div>
             )}
-            <p>Email: {userEmail || 'Visitante (não autenticado)'}</p>
+            <p>E-mail: {userEmail || 'Visitante (não autenticado)'}</p>
             <p>Plano: {userPlan.toUpperCase()}</p>
             <p>Status da assinatura: {userPlan === 'free' ? 'Inativo' : 'Ativo'}</p>
             {isLoggedIn && (
@@ -2441,7 +2469,7 @@ const App: React.FC = () => {
               </a>
               <a
                 href="mailto:familiaaraujoft@gmail.com?subject=Reportar%20conte%C3%BAdo%20gerado%20por%20IA%20%E2%80%94%20Decifra"
-                className="w-full py-2.5 px-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-center font-medium"
+                className="w-full py-2.5 px-3 rounded-lg border border-[#B87A17] bg-[#FFF4DC] text-[#5A3408] hover:bg-[#FDE9BE] text-center font-semibold"
               >
                 Reportar conteúdo gerado por IA
               </a>
@@ -2452,13 +2480,18 @@ const App: React.FC = () => {
       )}
 
       {showAboutModal && (
-        <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-2xl bg-white p-5 space-y-3">
-            <p className="text-2xl serif text-[#2A2119]">Sobre o app</p>
-            <p>Versão: {APP_VERSION}</p>
-            <p>Build: decifra-mobile</p>
-            <p className="text-sm text-[#5F5449]">Termos e política disponíveis no site oficial.</p>
-            <button onClick={() => setShowAboutModal(false)} className="w-full py-2 border rounded-lg">Fechar</button>
+        <div className="fixed inset-0 z-[2000] bg-black/50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-2xl bg-white text-[#2A2119] p-5 space-y-3 shadow-2xl">
+            <p className="text-2xl serif font-bold text-[#2A2119]">Sobre o app</p>
+            <p className="text-sm text-[#2A2119]">Versão: <strong>{APP_VERSION}</strong></p>
+            <p className="text-sm text-[#2A2119]">Build: <strong>decifra-mobile</strong></p>
+            <p className="text-sm text-[#5F5449]">Termos de Uso e Política de Privacidade disponíveis em Privacidade.</p>
+            <button
+              onClick={() => setShowAboutModal(false)}
+              className="w-full py-2 border border-[#DED7CB] text-[#2A2119] font-medium rounded-lg hover:bg-[#F7F3EC]"
+            >
+              Fechar
+            </button>
           </div>
         </div>
       )}

@@ -3,7 +3,7 @@ import { functions } from '../firebase';
 
 export type AdminPeriod = '7d' | '30d' | '90d' | '180d' | '365d' | 'all';
 
-const ADMIN_EMAILS = new Set(['familiaaraujoft@gmail.com']);
+const ADMIN_EMAILS = new Set(['fernando.daraujo10@gmail.com', 'fertaisetech@gmail.com']);
 
 export function isAdminEmail(email?: string | null): boolean {
   if (!email) return false;

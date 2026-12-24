@@ -1,7 +1,5 @@
-const CACHE_NAME = 'decifra-vinci-v5';
+const CACHE_NAME = 'decifra-vinci-v6';
 const PRECACHE_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json?v=dv2',
   '/favicon.ico?v=dv2',
   '/logo.png',
@@ -30,13 +28,15 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/.well-known/') || url.pathname.startsWith('/__/')) return;
 
-  // Network-first para navegação SPA
+  // Network-first para navegação SPA (sempre busca o index.html mais recente após deploy)
   if (e.request.mode === 'navigate') {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: 'no-store' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('/index.html', copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('/index.html', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/index.html'))
@@ -44,7 +44,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Stale-while-revalidate para assets locais
+  // Nunca servir HTML em cache como se fosse JS/CSS de /assets/
+  if (url.pathname.startsWith('/assets/')) {
+    e.respondWith(
+      fetch(e.request).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate para demais assets estáticos
   e.respondWith(
     caches.match(e.request).then((cached) => {
       const fetchPromise = fetch(e.request)

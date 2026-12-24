@@ -2,7 +2,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 
-const DEFAULT_ADMIN_EMAILS = ["familiaaraujoft@gmail.com"];
+const DEFAULT_ADMIN_EMAILS = ["fernando.daraujo10@gmail.com", "fertaisetech@gmail.com"];
 
 function getAdminEmails(): Set<string> {
   const extra = (process.env.ADMIN_EMAILS || "")
