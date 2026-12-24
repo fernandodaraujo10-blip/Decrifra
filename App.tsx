@@ -21,6 +21,8 @@ import {
   Moon,
   Music,
   Music2,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlayCircle,
   Plus,
   RotateCcw,
@@ -48,6 +50,7 @@ import {
 } from './src/services/authAndBilling';
 import {
   confirmPlayPurchase,
+  getPlayBillingService,
   isRunningInTwa,
   startPlayStorePurchase,
 } from './src/services/playBilling';
@@ -134,11 +137,11 @@ const HOME_HERO_BANNER_URL = `${ASSET_BASE}/home-hero.png`;
 const HOME_DISCOVERY_FINAL_URL = `${ASSET_BASE}/home-final.png`;
 const HOME_DISCOVERY_CAMADAS_URL = `${ASSET_BASE}/home-camadas.png`;
 const HOME_DISCOVERY_MENSAGEM_URL = `${ASSET_BASE}/home-mensagem.png`;
-const MOVIES_HERO_URL = `${ASSET_BASE}/movies-hero.png`;
-const BOOKS_HERO_URL = `${ASSET_BASE}/books-hero.png`;
-const MUSIC_HERO_URL = `${ASSET_BASE}/music-hero.png`;
+const MOVIES_HERO_URL = `${ASSET_BASE}/movies-hero.png?v=dv3`;
+const BOOKS_HERO_URL = `${ASSET_BASE}/books-hero.png?v=dv3`;
+const MUSIC_HERO_URL = `${ASSET_BASE}/music-hero.png?v=dv3`;
 const STORE_HERO_URL = `${ASSET_BASE}/store-hero.png`;
-const SETTINGS_HERO_URL = `${ASSET_BASE}/settings-hero.png`;
+const SETTINGS_HERO_URL = `${ASSET_BASE}/books-hero.png?v=dv3`;
 const MOVIES_SUGGESTION_FINAL_URL = `${ASSET_BASE}/movie-final-card.png`;
 const MOVIES_SUGGESTION_SIMBOLOS_URL = `${ASSET_BASE}/movie-simbolismos-card.png`;
 const MOVIES_SUGGESTION_ARCO_URL = `${ASSET_BASE}/movie-arco-card.png`;
@@ -193,35 +196,41 @@ const PLANS: Plan[] = [
   { planId: 'monthly', title: 'Mensal', price: 'R$ 14,90', cycle: '/mês', billingCycle: 'monthly' },
   { planId: 'quarterly', title: 'Trimestral', price: 'R$ 37,90', cycle: '/3 meses', billingCycle: 'quarterly' },
   { planId: 'semiannual', title: 'Semestral', price: 'R$ 59,90', cycle: '/6 meses', billingCycle: 'semiannual' },
-  { planId: 'annual', title: 'Anual', price: 'R$ 99,90', cycle: '/ano', billingCycle: 'annual', bestValue: true },
+  { planId: 'annual', title: 'Anual', price: 'R$ 97,90', cycle: '/ano', billingCycle: 'annual', bestValue: true },
 ];
 
 const HeaderBlock: React.FC<{ title: string; subtitle: string; image?: string; tall?: boolean }> = ({ title, subtitle, image, tall }) => (
-  <section className={`relative rounded-[1.55rem] overflow-hidden border border-amber-500/20 shadow-[0_12px_30px_rgba(0,0,0,0.32)] ${tall ? 'h-[154px]' : 'h-[150px]'}`}>
-    {image ? (
-      <img src={image} alt={`${title} Decifra`} className="absolute inset-0 w-full h-full object-cover" />
-    ) : (
-      <>
-        <div className="absolute inset-0 bg-gradient-to-br from-[#090704] via-[#1a1008] to-[#090704]" />
-        <div className="relative z-10 flex items-center gap-4 h-full p-5">
-          <div className="w-16 h-16 rounded-2xl overflow-hidden border border-amber-500/50 shadow-lg shadow-amber-500/20 bg-black/70">
-            <img src={BRAND_LOGO_URL} alt="Logo Decifra" className="w-full h-full object-cover" />
-          </div>
-          <div>
-            <h2 className="text-[#D5A54A] text-3xl font-bold serif leading-none">DECIFRA</h2>
-            <p className="text-white text-[2rem] leading-tight font-semibold serif">{title}</p>
-            <p className="text-[#E7E2DA]/85 text-base mt-1 leading-snug">{subtitle}</p>
-          </div>
-        </div>
-      </>
+  <section className={`relative rounded-[1.5rem] overflow-hidden border border-[#C1A477]/35 shadow-[0_12px_30px_rgba(0,0,0,0.34)] bg-[#181511] ${tall ? 'h-[132px] sm:h-[144px]' : 'h-[126px] sm:h-[138px]'}`}>
+    {image && (
+      <img src={image} alt={`${title} Decifra Da Vinci`} className="absolute inset-0 w-full h-full object-cover object-center" />
     )}
+    <div className="absolute inset-0 bg-gradient-to-r from-[#181511]/95 via-[#181511]/75 to-[#181511]/20" />
+    <div className="relative z-10 flex items-center gap-3.5 h-full px-4 sm:px-5">
+      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full overflow-hidden border-2 border-[#C1A477] shadow-[0_6px_18px_rgba(0,0,0,0.5)] shrink-0 bg-[#181511]">
+        <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" className="w-full h-full object-cover" />
+      </div>
+      <div className="min-w-0">
+        <span className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] text-[#C1A477] leading-none">
+          DECIFRA DA VINCI
+        </span>
+        <h2 className="text-[#E5D6BA] text-2xl sm:text-[1.8rem] leading-tight font-bold serif truncate">
+          {title}
+        </h2>
+        <p className="text-[#E5D6BA]/85 text-xs sm:text-sm mt-0.5 leading-snug line-clamp-2 editorial italic">
+          {subtitle}
+        </p>
+      </div>
+    </div>
   </section>
 );
 
 const MoviesHeroBanner: React.FC = () => (
-  <section className="relative -mx-4 h-[156px] overflow-hidden rounded-b-[1.55rem] shadow-[0_12px_30px_rgba(0,0,0,0.34)]">
-    <img src={MOVIES_HERO_URL} alt="Decifra Filmes e Séries" className="absolute inset-0 w-full h-full object-cover" />
-  </section>
+  <HeaderBlock
+    title="Filmes e Séries"
+    subtitle="Desvende finais, símbolos e camadas ocultas"
+    image={MOVIES_HERO_URL}
+    tall
+  />
 );
 
 const SegmentedToggle: React.FC<{ options: { id: string; label: string }[]; value: string; onChange: (value: string) => void }> = ({ options, value, onChange }) => (
@@ -256,8 +265,8 @@ const SuggestionsSection: React.FC<{ onSelect: (id: string) => void; onViewAll: 
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="text-[1.7rem] serif text-[#2E241B] leading-none">Sugestões de hoje</h3>
-        <button onClick={onViewAll} className="text-[#9A6B24] text-base serif">Ver todas ›</button>
+        <h3 className="text-[1.45rem] serif text-[var(--dv-text)] leading-none">Sugestões de hoje</h3>
+        <button onClick={onViewAll} className="text-[var(--dv-primary)] text-sm serif cursor-pointer">Ver todas ›</button>
       </div>
       <div className="grid grid-cols-3 gap-3">
         {cards.map((card) => (
@@ -277,52 +286,85 @@ const SuggestionsSection: React.FC<{ onSelect: (id: string) => void; onViewAll: 
   );
 };
 
-const HomeHeroBanner: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => (
-  <section className="relative h-full rounded-[1.5rem] overflow-hidden border border-[var(--dv-border)] bg-[var(--dv-surface)] shadow-[0_12px_32px_rgba(0,0,0,0.22)] min-h-[138px] p-3.5 flex items-center gap-3.5 dv-parchment-texture">
-    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-2 border-[var(--dv-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.35)] shrink-0 bg-[var(--dv-icon-bg)]">
+const HomeHeroBanner: React.FC<{ onOpenSettings: () => void; onExplore?: () => void; forceMobile?: boolean }> = ({ onOpenSettings, onExplore, forceMobile }) => (
+  <section className={`relative h-full rounded-[1.35rem] md:rounded-[1.6rem] overflow-hidden border border-[var(--dv-border)] bg-[var(--dv-surface)] shadow-[0_10px_28px_rgba(0,0,0,0.22)] ${forceMobile ? 'p-3' : 'p-3 md:p-6 md:min-h-[175px]'} flex items-center gap-3 md:gap-5 dv-parchment-texture`}>
+    {!forceMobile && (
+      <img
+        src={BOOKS_HERO_URL}
+        alt=""
+        aria-hidden="true"
+        className="hidden md:block absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+      />
+    )}
+    {!forceMobile && (
+      <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-[#181511]/95 via-[#181511]/80 to-transparent pointer-events-none" />
+    )}
+    <div className={`relative z-10 ${forceMobile ? 'w-[70px] h-[70px]' : 'w-[70px] h-[70px] md:w-24 md:h-24'} rounded-full overflow-hidden border-2 border-[var(--dv-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.35)] shrink-0 bg-[var(--dv-icon-bg)]`}>
       <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" className="w-full h-full object-cover" />
     </div>
-    <div className="min-w-0 flex-1 pr-7">
-      <span className="inline-block px-2 py-0.5 rounded-full bg-[#642D2D] text-[#E5D6BA] text-[10px] font-bold uppercase tracking-[0.14em] mb-1">
+    <div className="relative z-10 min-w-0 flex-1 pr-7">
+      <span className="inline-block px-2 py-0.5 rounded-full bg-[#642D2D] text-[#E5D6BA] text-[9px] md:text-[10px] font-bold uppercase tracking-[0.14em] mb-0.5 md:mb-1.5">
         Biblioteca Secreta
       </span>
-      <h1 className="serif text-[1.15rem] sm:text-[1.45rem] font-bold tracking-[0.06em] text-[var(--dv-text)] leading-tight">
+      <h1 className={`serif ${forceMobile ? 'text-[1.1rem]' : 'text-[1.1rem] md:text-[1.85rem]'} font-bold tracking-[0.06em] ${forceMobile ? 'text-[var(--dv-text)]' : 'text-[var(--dv-text)] md:text-[#E5D6BA]'} leading-tight`}>
         DECIFRA DA VINCI
       </h1>
-      <p className="editorial italic text-xs sm:text-sm text-[var(--dv-primary)] mt-0.5">
+      <p className={`editorial italic ${forceMobile ? 'text-[11px]' : 'text-[11px] md:text-sm'} text-[var(--dv-primary)] mt-0.5`}>
         Toda obra esconde um segredo.
       </p>
-      <p className="text-[11px] text-[var(--dv-text-muted)] mt-1">
+      <p className={`text-[10px] md:text-xs ${forceMobile ? 'text-[var(--dv-text-muted)]' : 'text-[var(--dv-text-muted)] md:text-[#E5D6BA]/80'} mt-0.5`}>
         Filmes • Séries • Livros • Música
       </p>
+      {!forceMobile && onExplore && (
+        <button
+          type="button"
+          onClick={onExplore}
+          className="hidden md:inline-flex mt-3 items-center gap-2 rounded-xl bg-[#C1A477] hover:bg-[#D4B88A] text-[#181511] px-4 py-2 text-xs font-extrabold uppercase tracking-wider shadow-md transition-colors cursor-pointer"
+        >
+          <Sparkles size={14} />
+          Decifrar uma Obra
+        </button>
+      )}
     </div>
     <button
       onClick={onOpenSettings}
-      className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] text-[var(--dv-primary)] flex items-center justify-center hover:bg-[#642D2D] hover:text-[#E5D6BA] transition-colors"
+      className={`absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] text-[var(--dv-primary)] flex items-center justify-center hover:bg-[#642D2D] hover:text-[#E5D6BA] transition-colors ${forceMobile ? '' : 'md:hidden'}`}
       aria-label="Abrir configurações"
     >
-      <Settings size={16} strokeWidth={1.8} />
+      <Settings size={15} strokeWidth={1.8} />
     </button>
   </section>
 );
 
-const HomeStatusCard: React.FC<{ progress: number; onStatistics: () => void; onHistory: () => void }> = ({ progress, onStatistics, onHistory }) => (
-  <section className="h-full rounded-[1.5rem] bg-[var(--dv-surface)] border border-[var(--dv-border)] shadow-[0_10px_24px_rgba(0,0,0,0.18)] px-4 py-3 space-y-2">
-    <p className="text-[var(--dv-text-muted)] text-[0.7rem] uppercase tracking-[0.18em] font-bold">STATUS DE EXPLORAÇÃO</p>
-    <div className="flex items-end justify-between gap-3">
-      <p className="text-[1.15rem] sm:text-[1.35rem] leading-tight serif text-[var(--dv-text)]">Seu progresso de descobertas</p>
-      <p className="text-[1.6rem] leading-none serif text-[var(--dv-primary)]">{progress}%</p>
+const HomeStatusCard: React.FC<{ progress: number; onStatistics: () => void; onHistory: () => void; forceMobile?: boolean }> = ({ progress, onStatistics, onHistory, forceMobile }) => (
+  <section className={`h-full rounded-[1.35rem] md:rounded-[1.5rem] bg-[var(--dv-surface)] border border-[var(--dv-border)] shadow-[0_8px_22px_rgba(0,0,0,0.16)] ${forceMobile ? 'px-3.5 py-2.5 space-y-1.5' : 'px-3.5 py-2.5 md:px-6 md:py-4 space-y-1.5 md:space-y-0 md:flex md:items-center md:justify-between md:gap-6'}`}>
+    <div className={forceMobile ? '' : 'md:w-64 md:shrink-0'}>
+      <p className="text-[var(--dv-text-muted)] text-[0.65rem] uppercase tracking-[0.18em] font-bold">STATUS DE EXPLORAÇÃO</p>
+      <div className={`flex items-end justify-between gap-2 ${forceMobile ? '' : 'md:block'}`}>
+        <p className="text-[1.05rem] md:text-[1.2rem] leading-tight serif text-[var(--dv-text)]">Seu progresso de descobertas</p>
+        <p className={`text-[1.4rem] leading-none serif text-[var(--dv-primary)] ${forceMobile ? '' : 'md:hidden'}`}>{progress}%</p>
+      </div>
     </div>
-    <div className="h-2 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] overflow-hidden">
-      <div className="h-full bg-gradient-to-r from-[#642D2D] to-[#C1A477] transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+
+    <div className={forceMobile ? '' : 'md:flex-1 md:space-y-1.5'}>
+      {!forceMobile && (
+        <div className="hidden md:flex items-center justify-between text-xs">
+          <span className="text-[var(--dv-text-muted)] uppercase tracking-wider font-semibold">Progresso Geral</span>
+          <span className="serif text-lg font-bold text-[var(--dv-primary)]">{progress}%</span>
+        </div>
+      )}
+      <div className="h-1.5 md:h-2 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] overflow-hidden">
+        <div className="h-full bg-gradient-to-r from-[#642D2D] to-[#C1A477] transition-all duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+      </div>
     </div>
-    <div className="grid grid-cols-2 border-t border-[var(--dv-border)] pt-2">
-      <button onClick={onStatistics} className="text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] text-[0.76rem] font-bold flex items-center justify-center gap-1.5 border-r border-[var(--dv-border)] py-1">
-        <BarChart2 size={14} strokeWidth={1.5} />
+
+    <div className={`grid grid-cols-2 border-t border-[var(--dv-border)] pt-1.5 ${forceMobile ? '' : 'md:border-t-0 md:border-l md:pt-0 md:pl-5 md:flex md:items-center md:gap-3 md:shrink-0'}`}>
+      <button onClick={onStatistics} className="text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] text-[0.72rem] font-bold flex items-center justify-center gap-1.5 border-r border-[var(--dv-border)] md:border-r-0 md:px-3 md:py-1.5 md:rounded-xl md:bg-[var(--dv-icon-bg)] py-0.5 cursor-pointer">
+        <BarChart2 size={13} strokeWidth={1.5} />
         ESTATÍSTICAS
       </button>
-      <button onClick={onHistory} className="text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] text-[0.76rem] font-bold flex items-center justify-center gap-1.5 py-1">
-        <Clock3 size={14} strokeWidth={1.5} />
+      <button onClick={onHistory} className="text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] text-[0.72rem] font-bold flex items-center justify-center gap-1.5 md:px-3 md:py-1.5 md:rounded-xl md:bg-[var(--dv-icon-bg)] py-0.5 cursor-pointer">
+        <Clock3 size={13} strokeWidth={1.5} />
         HISTÓRICO <span className="opacity-80">›</span>
       </button>
     </div>
@@ -599,7 +641,7 @@ const DecipheringOverlay: React.FC<{ progress: number; message: string; theme: T
 
 const CardsSection: React.FC<{ title: string; cards: { id: string; title: string; subtitle: string; image?: string; hideOverlay?: boolean }[]; onSelect: (id: string) => void }> = ({ title, cards, onSelect }) => (
   <section className="space-y-2">
-    <h3 className="text-[1.7rem] sm:text-3xl serif text-[#2E241B] leading-none">{title}</h3>
+    <h3 className="text-[1.45rem] sm:text-2xl serif text-[var(--dv-text)] leading-none">{title}</h3>
     <div className="grid grid-cols-3 gap-2.5">
       {cards.map((card) => (
         <button key={card.id} onClick={() => onSelect(card.id)} className="relative text-left rounded-2xl overflow-hidden bg-gradient-to-b from-[#3A2818] to-black border border-[#6A4A24]/60 shadow-xl min-h-[96px] aspect-[1.08] flex flex-col justify-end hover:-translate-y-0.5 transition-transform">
@@ -910,7 +952,7 @@ const App: React.FC = () => {
   const [musicResult, setMusicResult] = useState<MovieAnalysis | null>(null);
   const [musicError, setMusicError] = useState<string | null>(null);
 
-  const [selectedPlan, setSelectedPlan] = useState<PlanId | null>('annual');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId | null>('monthly');
   const [purchaseState, setPurchaseState] = useState<PurchaseState>('idle');
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -1357,23 +1399,27 @@ const App: React.FC = () => {
     }
   };
 
-  const processCheckout = async () => {
+  const processCheckout = async (tier: 'vip' | 'premium' = 'premium', overridePlanId?: PlanId) => {
+    const planIdToCharge = overridePlanId || selectedPlanData.planId;
     setPurchaseState('processingPayment');
     setPurchaseError(null);
+    let usingPlayBilling = false;
     try {
-      // No app Android instalado pela Google Play (TWA), usa obrigatoriamente Google Play Billing
-      if (isRunningInTwa()) {
-        const { sku, purchaseToken } = await startPlayStorePurchase(selectedPlanData.planId);
+      // Só usa Google Play Billing se a Digital Goods API responder ativamente (TWA instalado pela Play Store)
+      const playService = isRunningInTwa() ? await getPlayBillingService() : null;
+      if (playService) {
+        usingPlayBilling = true;
+        const { sku, purchaseToken } = await startPlayStorePurchase(planIdToCharge);
         const plan = await confirmPlayPurchase(sku, purchaseToken);
         setUserPlan(plan);
         localStorage.setItem('cine_exegese_plan', plan);
         setPurchaseState('success');
-        setToast('Assinatura Google Play confirmada! Bem-vindo ao Decifra Premium.');
+        setToast('Assinatura Google Play confirmada! Bem-vindo ao Decifra Da Vinci Premium.');
         return;
       }
 
-      // Na Web (Desktop e navegador Mobile), continua usando Mercado Pago normalmente
-      const checkout = await startMercadoPagoCheckout(selectedPlanData.planId);
+      // Na Web (Desktop e navegador/PWA Mobile), segue direto para o Mercado Pago sem erro de Play Billing
+      const checkout = await startMercadoPagoCheckout(planIdToCharge, tier);
       const checkoutUrl = checkout.checkoutUrl || checkout.initPoint || checkout.sandboxInitPoint;
       if (checkoutUrl) {
         window.location.assign(checkoutUrl);
@@ -1385,21 +1431,22 @@ const App: React.FC = () => {
       setPurchaseState('error');
       setPurchaseError(
         err?.message ||
-          (isRunningInTwa()
+          (usingPlayBilling
             ? 'Não foi possível concluir a assinatura na Google Play agora.'
             : 'Não foi possível iniciar o pagamento no Mercado Pago agora.')
       );
     }
   };
 
-  const handleSubscribe = async () => {
-    if (!selectedPlan) setSelectedPlan('annual');
+  const handleSubscribe = async (tier: 'vip' | 'premium' = 'premium', overridePlanId?: PlanId) => {
+    const targetPlan = overridePlanId || selectedPlan || 'monthly';
+    if (!selectedPlan) setSelectedPlan(targetPlan);
     if (!isLoggedIn) {
       setShowLoginModal(true);
       setPurchaseState('idle');
       return;
     }
-    await processCheckout();
+    await processCheckout(tier, targetPlan);
   };
 
   const handleRestorePurchases = async () => {
@@ -1420,149 +1467,26 @@ const App: React.FC = () => {
     window.open('https://wa.me/5511978055321?text=Ol%C3%A1!%20Preciso%20de%20suporte%20no%20app%20Decifra.', '_blank');
   };
 
-  const renderMusic = () => (
-    <div className={musicResult ? "h-full" : "h-full flex flex-col gap-2"}>
-      {!musicResult && <HeaderBlock title="Músicas" subtitle="Interprete letras, emoções e significados" image={MUSIC_HERO_URL} tall />}
-      {!musicResult && (
-        <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
-          <SegmentedToggle value={musicSearchType} onChange={(v) => setMusicSearchType(v as MusicSearchType)} options={[{ id: 'track', label: 'MÚSICA' }, { id: 'artist', label: 'ARTISTA' }]} />
-          <QuickSuggestionsRow
-            items={QUICK_SUGGESTIONS.music[musicSearchType]}
-            onSelect={(value) => {
-              setQuery(value);
-              setShowHistory(false);
-              setShowResults(false);
-            }}
-          />
-          <SearchInput
-            value={query}
-            placeholder={
-              musicSearchType === 'track'
-                ? "Música, trecho da letra ou link do YouTube..."
-                : "Digite o cantor/banda para ver as músicas..."
-            }
-            loading={searchLoading}
-            showCameraButton
-            showSuggestions={(showResults || showHistory) && !musicLoading}
-            suggestions={suggestions}
-            onChange={(v) => {
-              const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
-              setQuery(n);
-              if (normalize(n).length === 0) {
-                setShowResults(false);
-                setShowHistory(false);
-                setArtistTracks([]);
-              }
-            }}
-            onFocus={() => {
-              const n = normalize(query);
-              const hist = musicSearchType === 'track' ? recentTracks : recentArtists;
-              if (n.length === 0 && hist.length > 0) { setShowHistory(true); setShowResults(false); }
-              else if (n.length >= 2 && searchResults.length > 0) setShowResults(true);
-            }}
-            onBlur={() => window.setTimeout(() => { setShowResults(false); setShowHistory(false); }, 100)}
-            onSubmit={() => runMusicAnalysis()}
-            onSelectSuggestion={(title, poster) => {
-              setQuery(title);
-              setSelectedMusicPoster(poster || null);
-              setShowHistory(false);
-              setShowResults(false);
-              if (musicSearchType === 'artist') {
-                handleLoadArtistTracks(title);
-              }
-            }}
-          />
+  const renderDesktopEmptyState = (categoryLabel: string, IconComponent: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>, cardsNode: React.ReactNode) => (
+    <div className="space-y-5">
+      <div className="rounded-[1.75rem] border border-[var(--dv-border)] bg-[var(--dv-surface)]/80 min-h-[340px] flex flex-col items-center justify-center text-center p-8 shadow-inner">
+        <div className="w-16 h-16 rounded-2xl bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] flex items-center justify-center text-[var(--dv-primary)] mb-4">
+          <IconComponent size={28} strokeWidth={1.5} />
+        </div>
+        <h3 className="serif text-2xl font-bold text-[var(--dv-text)]">Aguardando sua Seleção</h3>
+        <p className="text-sm text-[var(--dv-text-muted)] max-w-md mt-2 leading-relaxed">
+          Escolha {categoryLabel} ao lado, ajuste o foco desejado e clique em{' '}
+          <strong className="text-[var(--dv-primary)]">Interpretar Agora</strong> para revelar símbolos,
+          camadas ocultas e a visão dos 10 grandes pensadores.
+        </p>
+      </div>
+      {cardsNode}
+    </div>
+  );
 
-          {/* Ações extras de Música: Captador de Som + Ver músicas do artista */}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={listeningAudio || musicLoading}
-              onClick={handleListenMusic}
-              className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C1A477]/60 bg-[#FFFDF9] hover:bg-[#F7EFE4] px-3 py-2 text-xs font-semibold text-[#3A2E24] disabled:opacity-60 transition-colors"
-            >
-              <Music size={14} className={listeningAudio ? 'animate-pulse text-[#B91C1C]' : 'text-[#9E650F]'} />
-              <span>{listeningAudio ? 'Ouvindo som (5s)...' : 'Ouvir música tocando'}</span>
-            </button>
-            {musicSearchType === 'artist' && normalize(query).length >= 2 && (
-              <button
-                type="button"
-                disabled={loadingArtistTracks}
-                onClick={() => handleLoadArtistTracks(query)}
-                className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#29221B] hover:bg-[#3B3127] px-3 py-2 text-xs font-semibold text-[#E5D6BA] disabled:opacity-60 transition-colors"
-              >
-                <span>{loadingArtistTracks ? 'Buscando faixas...' : 'Ver músicas do artista'}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Lista de Músicas do Cantor selecionado */}
-          {musicSearchType === 'artist' && artistTracks.length > 0 && (
-            <div className="rounded-xl border border-[#DED7CB] bg-[#FFFDF9] p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#9E650F]">
-                  Músicas encontradas ({artistTracks.length}) — toque para decifrar
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setArtistTracks([])}
-                  className="text-[11px] text-[#7A6855] underline"
-                >
-                  Fechar
-                </button>
-              </div>
-              <div className="max-h-44 overflow-y-auto space-y-1">
-                {artistTracks.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      const full = `${t.title} — ${t.artist}`;
-                      setMusicSearchType('track');
-                      setQuery(full);
-                      setSelectedMusicPoster(t.cover || null);
-                      setArtistTracks([]);
-                      runMusicAnalysis(full);
-                    }}
-                    className="w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[#F5EFE6] transition-colors"
-                  >
-                    {t.cover ? (
-                      <img src={t.cover} alt={t.title} className="w-8 h-8 rounded object-cover shrink-0" />
-                    ) : (
-                      <div className="w-8 h-8 rounded bg-[#29221B] flex items-center justify-center shrink-0">
-                        <Music size={13} className="text-[#C1A477]" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#1F1A17] truncate">{t.title}</p>
-                      <p className="text-[10px] text-[#7A6855] truncate">{t.artist}{t.album ? ` · ${t.album}` : ''}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <DropdownField label="Tipo de análise" value={musicAnalysisType} isOpen={showMusicDropdown} onToggle={() => setShowMusicDropdown((v) => !v)} options={MUSIC_ANALYSIS_TYPES} onSelect={(v) => { setMusicAnalysisType(v as MusicAnalysisTypeOption); setShowMusicDropdown(false); }} />
-          <div>
-            <label className="block text-[#3A2E24] text-lg serif mb-1.5">Foco</label>
-            <SegmentedToggle value={musicMainFocus} onChange={(v) => setMusicMainFocus(v as MusicMainFocus)} options={[{ id: 'lyrics', label: 'LETRA' }, { id: 'context', label: 'CONTEXTO' }, { id: 'emotion', label: 'EMOÇÃO' }]} />
-          </div>
-          <ChipsRow chips={["Simbologia", "Refrão", "Sentimento", "Referências"]} value={musicChipFocus} onChange={(v) => setMusicChipFocus(v as MusicFocusChipOption | null)} />
-          <InterpretButton disabled={musicLoading || normalize(query).length === 0} loading={musicLoading} onClick={runMusicAnalysis} />
-          {musicError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{musicError}</p>}
-        </section>
-      )}
-      {musicResult && (
-        <DecifraResultScreen
-          result={musicResult}
-          title={musicSearchType === 'track' ? musicResult?.info?.originalTitle || query : query}
-          onNewSearch={() => setMusicResult(null)}
-          bannerImage={MUSIC_HERO_URL}
-          artistImage={selectedMusicPoster || PREMIUM_AVATAR_URL}
-          mediaType="music"
-        />
-      )}
-      {!musicResult && <CardsSection title="Destaques de hoje" onSelect={(id) => {
+  const renderMusic = () => {
+    const musicCards = (
+      <CardsSection title="Destaques de hoje" onSelect={(id) => {
         if (id === 'mensagem') setMusicAnalysisType('Significado da letra e mensagem central');
         if (id === 'sentimento') setMusicAnalysisType('Emoção principal e sentimento');
         if (id === 'contexto') setMusicAnalysisType('Contexto da canção');
@@ -1571,193 +1495,298 @@ const App: React.FC = () => {
         { id: 'mensagem', title: 'MENSAGEM DA LETRA', subtitle: '', image: MUSIC_CARD_MENSAGEM_URL, hideOverlay: true },
         { id: 'sentimento', title: 'SENTIMENTO CENTRAL', subtitle: '', image: MUSIC_CARD_SENTIMENTO_URL, hideOverlay: true },
         { id: 'contexto', title: 'CONTEXTO DA CANÇÃO', subtitle: '', image: MUSIC_CARD_CONTEXTO_URL, hideOverlay: true },
-      ]} />}
-    </div>
-  );
+      ]} />
+    );
 
-  const renderMovies = () => (
-    <div className={moviesResult ? "h-full" : "h-full flex flex-col gap-2"}>
-      {!moviesResult && <MoviesHeroBanner />}
-      {!moviesResult && (
-        <section className="rounded-[1.6rem] bg-[#F6F3EE] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.1)] px-3 py-3 space-y-2.5">
-          <SegmentedToggle
-            value={moviesSearchType}
-            onChange={(v) => setMoviesSearchType(v as MoviesSearchType)}
-            options={[
-              { id: 'movie', label: 'FILME' },
-              { id: 'series', label: 'SÉRIE' }
-            ]}
-          />
-          <QuickSuggestionsRow
-            items={QUICK_SUGGESTIONS.movies[moviesSearchType]}
-            onSelect={(value) => {
-              setMoviesQuery(value);
-              setMoviesShowHistory(false);
-              setMoviesShowResults(false);
-            }}
-          />
-          <SearchInput
-            value={moviesQuery}
-            placeholder={moviesSearchType === 'movie' ? "Ex.: Matrix, Interestelar, O Poderoso Chefão..." : "Ex.: Dark, Breaking Bad, Lost..."}
-            loading={moviesSearchLoading}
-            showCameraButton
-            mediaKind="movie"
-            showSuggestions={(moviesShowResults || moviesShowHistory) && !moviesLoading}
-            suggestions={moviesSuggestions}
-            onChange={(v) => {
-              const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
-              setMoviesQuery(n);
-              if (normalize(n).length === 0) { setMoviesShowResults(false); setMoviesShowHistory(false); }
-            }}
-            onFocus={() => {
-              const n = normalize(moviesQuery);
-              const hist = moviesSearchType === 'movie' ? recentMovies : recentSeries;
-              if (n.length === 0 && hist.length > 0) { setMoviesShowHistory(true); setMoviesShowResults(false); }
-              else if (n.length >= 2 && moviesSearchResults.length > 0) setMoviesShowResults(true);
-            }}
-            onBlur={() => window.setTimeout(() => { setMoviesShowResults(false); setMoviesShowHistory(false); }, 100)}
-            onSubmit={runMoviesAnalysis}
-            onSelectSuggestion={(title, poster) => { setMoviesQuery(title); setSelectedMoviePoster(poster || null); setMoviesShowHistory(false); setMoviesShowResults(false); }}
-          />
-          <div className="space-y-2">
-            <label className="block text-[#3A2E24] text-sm font-semibold">Modo spoiler</label>
-            <div className="grid grid-cols-2 gap-2">
+    return (
+      <div className={forceMobileView ? (musicResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+        <div className={`${musicResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
+          <HeaderBlock title="Músicas" subtitle="Interprete letras, emoções e significados" image={MUSIC_HERO_URL} tall />
+          <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
+            <SegmentedToggle value={musicSearchType} onChange={(v) => setMusicSearchType(v as MusicSearchType)} options={[{ id: 'track', label: 'MÚSICA' }, { id: 'artist', label: 'ARTISTA' }]} />
+            <QuickSuggestionsRow
+              items={QUICK_SUGGESTIONS.music[musicSearchType]}
+              onSelect={(value) => {
+                setQuery(value);
+                setShowHistory(false);
+                setShowResults(false);
+              }}
+            />
+            <SearchInput
+              value={query}
+              placeholder={
+                musicSearchType === 'track'
+                  ? "Música, trecho da letra ou link do YouTube..."
+                  : "Digite o cantor/banda para ver as músicas..."
+              }
+              loading={searchLoading}
+              showCameraButton
+              showSuggestions={(showResults || showHistory) && !musicLoading}
+              suggestions={suggestions}
+              onChange={(v) => {
+                const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+                setQuery(n);
+                if (normalize(n).length === 0) {
+                  setShowResults(false);
+                  setShowHistory(false);
+                  setArtistTracks([]);
+                }
+              }}
+              onFocus={() => {
+                const n = normalize(query);
+                const hist = musicSearchType === 'track' ? recentTracks : recentArtists;
+                if (n.length === 0 && hist.length > 0) { setShowHistory(true); setShowResults(false); }
+                else if (n.length >= 2 && searchResults.length > 0) setShowResults(true);
+              }}
+              onBlur={() => window.setTimeout(() => { setShowResults(false); setShowHistory(false); }, 100)}
+              onSubmit={() => runMusicAnalysis()}
+              onSelectSuggestion={(title, poster) => {
+                setQuery(title);
+                setSelectedMusicPoster(poster || null);
+                setShowHistory(false);
+                setShowResults(false);
+                if (musicSearchType === 'artist') {
+                  handleLoadArtistTracks(title);
+                }
+              }}
+            />
+
+            {/* Ações extras de Música: Captador de Som + Ver músicas do artista */}
+            <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => setMoviesSpoilerMode(false)}
-                className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${!moviesSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
+                type="button"
+                disabled={listeningAudio || musicLoading}
+                onClick={handleListenMusic}
+                className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C1A477]/60 bg-[#FFFDF9] hover:bg-[#F7EFE4] px-3 py-2 text-xs font-semibold text-[#3A2E24] disabled:opacity-60 transition-colors"
               >
-                <Eye size={16} strokeWidth={1.6} />
-                SEM SPOILER
+                <Music size={14} className={listeningAudio ? 'animate-pulse text-[#B91C1C]' : 'text-[#9E650F]'} />
+                <span>{listeningAudio ? 'Ouvindo som (5s)...' : 'Ouvir música tocando'}</span>
               </button>
-              <button
-                onClick={() => setMoviesSpoilerMode(true)}
-                className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${moviesSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
-              >
-                <EyeOff size={16} strokeWidth={1.6} />
-                COM SPOILER
-              </button>
+              {musicSearchType === 'artist' && normalize(query).length >= 2 && (
+                <button
+                  type="button"
+                  disabled={loadingArtistTracks}
+                  onClick={() => handleLoadArtistTracks(query)}
+                  className="flex-1 min-w-[155px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#29221B] hover:bg-[#3B3127] px-3 py-2 text-xs font-semibold text-[#E5D6BA] disabled:opacity-60 transition-colors"
+                >
+                  <span>{loadingArtistTracks ? 'Buscando faixas...' : 'Ver músicas do artista'}</span>
+                </button>
+              )}
             </div>
-          </div>
-          <DropdownField label="Tipo de análise" value={moviesAnalysisType} isOpen={moviesShowDropdown} onToggle={() => setMoviesShowDropdown((v) => !v)} options={MOVIES_ANALYSIS_TYPES} onSelect={(v) => { setMoviesAnalysisType(v as MoviesAnalysisTypeOption); setMoviesShowDropdown(false); }} />
-          <div className="flex flex-wrap gap-2">
-            {[
-              { id: 'Personagens', label: 'Personagens', icon: Users },
-              { id: 'Temas', label: 'Temas', icon: Compass },
-              { id: 'Contexto', label: 'Contexto', icon: Globe },
-              { id: 'Arco final', label: 'Arco final', icon: TrendingUp },
-            ].map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setMoviesFocusChip(moviesFocusChip === id ? null : id as MoviesFocusChipOption)}
-                className={`px-3 py-1.5 rounded-full border text-xs font-medium transition-all flex items-center gap-1.5 ${moviesFocusChip === id ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-[#F4F0EA] border-[#D7D0C6] text-[#60554A]'}`}
-              >
-                <Icon size={14} strokeWidth={1.8} />
-                {label}
-              </button>
-            ))}
-          </div>
-          <InterpretButton disabled={moviesLoading || normalize(moviesQuery).length === 0} loading={moviesLoading} onClick={runMoviesAnalysis} />
-          {moviesError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{moviesError}</p>}
-        </section>
-      )}
-      {moviesResult && (
-        <DecifraResultScreen
-          result={moviesResult}
-          title={moviesResult?.info?.originalTitle || moviesQuery}
-          onNewSearch={() => setMoviesResult(null)}
-          bannerImage={MOVIES_HERO_URL}
-          artistImage={selectedMoviePoster || PREMIUM_AVATAR_URL}
-          mediaType="movie"
-          isSeries={moviesSearchType === 'series'}
-          onSelectRelatedQuery={(nextTitle) => {
-            setMoviesQuery(nextTitle);
-            runMoviesAnalysis(nextTitle);
-          }}
-        />
-      )}
-      {!moviesResult && (
-        <SuggestionsSection
-          onViewAll={() => setToast('Mostrando todas as sugestões de hoje.')}
-          onSelect={(id) => {
-            if (id === 'final_explicado') {
-              setMoviesAnalysisType('Final explicado, símbolos e mensagem central');
-              setMoviesFocusChip('Arco final');
-              setToast('Sugestão "Final explicado" aplicada.');
-              return;
-            }
-            if (id === 'simbolismos') {
-              setMoviesAnalysisType('Simbolismos e temas ocultos');
-              setMoviesFocusChip('Temas');
-              setToast('Sugestão "Simbolismos" aplicada.');
-              return;
-            }
-            setMoviesAnalysisType('Personagens e arco narrativo');
-            setMoviesFocusChip('Personagens');
-            setToast('Sugestão "Arco dos personagens" aplicada.');
-          }}
-        />
-      )}
-    </div>
-  );
 
-  const renderBooks = () => (
-    <div className={booksResult ? "h-full" : "h-full flex flex-col gap-2"}>
-      {!booksResult && <HeaderBlock title="Livros" subtitle="Descubra temas, símbolos e camadas da leitura" image={BOOKS_HERO_URL} tall />}
-      {!booksResult && (
-        <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
-          <SegmentedToggle value={booksSearchType} onChange={(v) => setBooksSearchType(v as BooksSearchType)} options={[{ id: 'book', label: 'LIVRO' }, { id: 'author', label: 'AUTOR' }]} />
-          <QuickSuggestionsRow
-            items={QUICK_SUGGESTIONS.books[booksSearchType]}
-            onSelect={(value) => {
-              setBooksQuery(value);
-              setBooksShowHistory(false);
-              setBooksShowResults(false);
-            }}
-          />
-          <SearchInput
-            value={booksQuery}
-            placeholder={booksSearchType === 'book' ? "Ex.: 1984, Dom Casmurro, O Hobbit..." : "Ex.: Machado de Assis, Tolkien, C. S. Lewis..."}
-            loading={booksSearchLoading}
-            showCameraButton
-            mediaKind="book"
-            showSuggestions={(booksShowResults || booksShowHistory) && !booksLoading}
-            suggestions={booksSuggestions}
-            onChange={(v) => {
-              const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
-              setBooksQuery(n);
-              if (normalize(n).length === 0) { setBooksShowResults(false); setBooksShowHistory(false); }
-            }}
-            onFocus={() => {
-              const n = normalize(booksQuery);
-              const hist = booksSearchType === 'book' ? recentBooks : recentAuthors;
-              if (n.length === 0 && hist.length > 0) { setBooksShowHistory(true); setBooksShowResults(false); }
-              else if (n.length >= 2 && booksSearchResults.length > 0) setBooksShowResults(true);
-            }}
-            onBlur={() => window.setTimeout(() => { setBooksShowResults(false); setBooksShowHistory(false); }, 100)}
-            onSubmit={runBooksAnalysis}
-            onSelectSuggestion={(title, poster) => { setBooksQuery(title); setSelectedBookPoster(poster || null); setBooksShowHistory(false); setBooksShowResults(false); }}
-          />
-          <DropdownField label="Tipo de análise" value={booksAnalysisType} isOpen={booksShowDropdown} onToggle={() => setBooksShowDropdown((v) => !v)} options={BOOKS_ANALYSIS_TYPES} onSelect={(v) => { setBooksAnalysisType(v as BooksAnalysisTypeOption); setBooksShowDropdown(false); }} />
-          <div>
-            <label className="block text-[#3A2E24] text-lg serif mb-1.5">Profundidade</label>
-            <SegmentedToggle value={booksDepthMode} onChange={(v) => setBooksDepthMode(v as BooksDepthMode)} options={[{ id: 'quick', label: 'RÁPIDA' }, { id: 'deep', label: 'PROFUNDA' }]} />
-          </div>
-          <ChipsRow chips={["Resumo", "Personagens", "Contexto", "Citações"]} value={booksFocusChip} onChange={(v) => setBooksFocusChip(v as BooksFocusChipOption | null)} />
-          <InterpretButton disabled={booksLoading || normalize(booksQuery).length === 0} loading={booksLoading} onClick={runBooksAnalysis} />
-          {booksError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{booksError}</p>}
-        </section>
-      )}
-      {booksResult && (
-        <DecifraResultScreen
-          result={booksResult}
-          title={booksSearchType === 'book' ? booksResult?.info?.originalTitle || booksQuery : booksQuery}
-          onNewSearch={() => setBooksResult(null)}
-          bannerImage={BOOKS_HERO_URL}
-          artistImage={selectedBookPoster || PREMIUM_AVATAR_URL}
-          mediaType="book"
-        />
-      )}
-      {!booksResult && <CardsSection title="Explorar hoje" onSelect={(id) => {
+            {/* Lista de Músicas do Cantor selecionado */}
+            {musicSearchType === 'artist' && artistTracks.length > 0 && (
+              <div className="rounded-xl border border-[#DED7CB] bg-[#FFFDF9] p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#9E650F]">
+                    Músicas encontradas ({artistTracks.length}) — toque para decifrar
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setArtistTracks([])}
+                    className="text-[11px] text-[#7A6855] underline"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <div className="max-h-44 overflow-y-auto space-y-1">
+                  {artistTracks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        const full = `${t.title} — ${t.artist}`;
+                        setMusicSearchType('track');
+                        setQuery(full);
+                        setSelectedMusicPoster(t.cover || null);
+                        setArtistTracks([]);
+                        runMusicAnalysis(full);
+                      }}
+                      className="w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-[#F5EFE6] transition-colors"
+                    >
+                      {t.cover ? (
+                        <img src={t.cover} alt={t.title} className="w-8 h-8 rounded object-cover shrink-0" />
+                      ) : (
+                        <div className="w-8 h-8 rounded bg-[#29221B] flex items-center justify-center shrink-0">
+                          <Music size={13} className="text-[#C1A477]" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-[#1F1A17] truncate">{t.title}</p>
+                        <p className="text-[10px] text-[#7A6855] truncate">{t.artist}{t.album ? ` · ${t.album}` : ''}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <DropdownField label="Tipo de análise" value={musicAnalysisType} isOpen={showMusicDropdown} onToggle={() => setShowMusicDropdown((v) => !v)} options={MUSIC_ANALYSIS_TYPES} onSelect={(v) => { setMusicAnalysisType(v as MusicAnalysisTypeOption); setShowMusicDropdown(false); }} />
+            <div>
+              <label className="block text-[#3A2E24] text-lg serif mb-1.5">Foco</label>
+              <SegmentedToggle value={musicMainFocus} onChange={(v) => setMusicMainFocus(v as MusicMainFocus)} options={[{ id: 'lyrics', label: 'LETRA' }, { id: 'context', label: 'CONTEXTO' }, { id: 'emotion', label: 'EMOÇÃO' }]} />
+            </div>
+            <ChipsRow chips={["Simbologia", "Refrão", "Sentimento", "Referências"]} value={musicChipFocus} onChange={(v) => setMusicChipFocus(v as MusicFocusChipOption | null)} />
+            <InterpretButton disabled={musicLoading || normalize(query).length === 0} loading={musicLoading} onClick={runMusicAnalysis} />
+            {musicError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{musicError}</p>}
+          </section>
+          {!musicResult && <div className={forceMobileView ? '' : 'md:hidden'}>{musicCards}</div>}
+        </div>
+
+        <div className={musicResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
+          {musicResult ? (
+            <DecifraResultScreen
+              result={musicResult}
+              title={musicSearchType === 'track' ? musicResult?.info?.originalTitle || query : query}
+              onNewSearch={() => setMusicResult(null)}
+              bannerImage={MUSIC_HERO_URL}
+              artistImage={selectedMusicPoster || PREMIUM_AVATAR_URL}
+              mediaType="music"
+            />
+          ) : (
+            renderDesktopEmptyState('uma música ou artista', Music2, musicCards)
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderMovies = () => {
+    const movieSuggestionsNode = (
+      <SuggestionsSection
+        onViewAll={() => setToast('Mostrando todas as sugestões de hoje.')}
+        onSelect={(id) => {
+          if (id === 'final_explicado') {
+            setMoviesAnalysisType('Final explicado, símbolos e mensagem central');
+            setMoviesFocusChip('Arco final');
+            setToast('Sugestão "Final explicado" aplicada.');
+            return;
+          }
+          if (id === 'simbolismos') {
+            setMoviesAnalysisType('Simbolismos e temas ocultos');
+            setMoviesFocusChip('Temas');
+            setToast('Sugestão "Simbolismos" aplicada.');
+            return;
+          }
+          setMoviesAnalysisType('Personagens e arco narrativo');
+          setMoviesFocusChip('Personagens');
+          setToast('Sugestão "Arco dos personagens" aplicada.');
+        }}
+      />
+    );
+
+    return (
+      <div className={forceMobileView ? (moviesResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+        <div className={`${moviesResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
+          <MoviesHeroBanner />
+          <section className="rounded-[1.6rem] bg-[#F6F3EE] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.1)] px-3 py-3 space-y-2.5">
+            <SegmentedToggle
+              value={moviesSearchType}
+              onChange={(v) => setMoviesSearchType(v as MoviesSearchType)}
+              options={[
+                { id: 'movie', label: 'FILME' },
+                { id: 'series', label: 'SÉRIE' }
+              ]}
+            />
+            <QuickSuggestionsRow
+              items={QUICK_SUGGESTIONS.movies[moviesSearchType]}
+              onSelect={(value) => {
+                setMoviesQuery(value);
+                setMoviesShowHistory(false);
+                setMoviesShowResults(false);
+              }}
+            />
+            <SearchInput
+              value={moviesQuery}
+              placeholder={moviesSearchType === 'movie' ? "Ex.: Matrix, Interestelar, O Poderoso Chefão..." : "Ex.: Dark, Breaking Bad, Lost..."}
+              loading={moviesSearchLoading}
+              showCameraButton
+              mediaKind="movie"
+              showSuggestions={(moviesShowResults || moviesShowHistory) && !moviesLoading}
+              suggestions={moviesSuggestions}
+              onChange={(v) => {
+                const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+                setMoviesQuery(n);
+                if (normalize(n).length === 0) { setMoviesShowResults(false); setMoviesShowHistory(false); }
+              }}
+              onFocus={() => {
+                const n = normalize(moviesQuery);
+                const hist = moviesSearchType === 'movie' ? recentMovies : recentSeries;
+                if (n.length === 0 && hist.length > 0) { setMoviesShowHistory(true); setMoviesShowResults(false); }
+                else if (n.length >= 2 && moviesSearchResults.length > 0) setMoviesShowResults(true);
+              }}
+              onBlur={() => window.setTimeout(() => { setMoviesShowResults(false); setMoviesShowHistory(false); }, 100)}
+              onSubmit={runMoviesAnalysis}
+              onSelectSuggestion={(title, poster) => { setMoviesQuery(title); setSelectedMoviePoster(poster || null); setMoviesShowHistory(false); setMoviesShowResults(false); }}
+            />
+            <div className="space-y-2">
+              <label className="block text-[#3A2E24] text-sm font-semibold">Modo spoiler</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setMoviesSpoilerMode(false)}
+                  className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${!moviesSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
+                >
+                  <Eye size={16} strokeWidth={1.6} />
+                  SEM SPOILER
+                </button>
+                <button
+                  onClick={() => setMoviesSpoilerMode(true)}
+                  className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${moviesSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
+                >
+                  <EyeOff size={16} strokeWidth={1.6} />
+                  COM SPOILER
+                </button>
+              </div>
+            </div>
+            <DropdownField label="Tipo de análise" value={moviesAnalysisType} isOpen={moviesShowDropdown} onToggle={() => setMoviesShowDropdown((v) => !v)} options={MOVIES_ANALYSIS_TYPES} onSelect={(v) => { setMoviesAnalysisType(v as MoviesAnalysisTypeOption); setMoviesShowDropdown(false); }} />
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'Personagens', label: 'Personagens', icon: Users },
+                { id: 'Temas', label: 'Temas', icon: Compass },
+                { id: 'Contexto', label: 'Contexto', icon: Globe },
+                { id: 'Arco final', label: 'Arco final', icon: TrendingUp },
+              ].map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setMoviesFocusChip(moviesFocusChip === id ? null : id as MoviesFocusChipOption)}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-medium transition-all flex items-center gap-1.5 ${moviesFocusChip === id ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-[#F4F0EA] border-[#D7D0C6] text-[#60554A]'}`}
+                >
+                  <Icon size={14} strokeWidth={1.8} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <InterpretButton disabled={moviesLoading || normalize(moviesQuery).length === 0} loading={moviesLoading} onClick={runMoviesAnalysis} />
+            {moviesError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{moviesError}</p>}
+          </section>
+          {!moviesResult && <div className={forceMobileView ? '' : 'md:hidden'}>{movieSuggestionsNode}</div>}
+        </div>
+
+        <div className={moviesResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
+          {moviesResult ? (
+            <DecifraResultScreen
+              result={moviesResult}
+              title={moviesResult?.info?.originalTitle || moviesQuery}
+              onNewSearch={() => setMoviesResult(null)}
+              bannerImage={MOVIES_HERO_URL}
+              artistImage={selectedMoviePoster || PREMIUM_AVATAR_URL}
+              mediaType="movie"
+              isSeries={moviesSearchType === 'series'}
+              onSelectRelatedQuery={(nextTitle) => {
+                setMoviesQuery(nextTitle);
+                runMoviesAnalysis(nextTitle);
+              }}
+            />
+          ) : (
+            renderDesktopEmptyState('um filme ou série', Film, movieSuggestionsNode)
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderBooks = () => {
+    const booksCards = (
+      <CardsSection title="Explorar hoje" onSelect={(id) => {
         if (id === 'tema') setBooksAnalysisType('Tema central, personagens e simbolismos');
         if (id === 'personagens') setBooksFocusChip('Personagens');
         if (id === 'camadas') setBooksAnalysisType('Camadas do texto e subtexto');
@@ -1766,9 +1795,75 @@ const App: React.FC = () => {
         { id: 'tema', title: 'TEMA CENTRAL', subtitle: '', image: BOOKS_CARD_TEMA_URL, hideOverlay: true },
         { id: 'personagens', title: 'PERSONAGENS', subtitle: '', image: BOOKS_CARD_PERSONAGENS_URL, hideOverlay: true },
         { id: 'camadas', title: 'CAMADAS DO TEXTO', subtitle: '', image: BOOKS_CARD_CAMADAS_URL, hideOverlay: true },
-      ]} />}
-    </div>
-  );
+      ]} />
+    );
+
+    return (
+      <div className={forceMobileView ? (booksResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+        <div className={`${booksResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
+          <HeaderBlock title="Livros" subtitle="Descubra temas, símbolos e camadas da leitura" image={BOOKS_HERO_URL} tall />
+          <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
+            <SegmentedToggle value={booksSearchType} onChange={(v) => setBooksSearchType(v as BooksSearchType)} options={[{ id: 'book', label: 'LIVRO' }, { id: 'author', label: 'AUTOR' }]} />
+            <QuickSuggestionsRow
+              items={QUICK_SUGGESTIONS.books[booksSearchType]}
+              onSelect={(value) => {
+                setBooksQuery(value);
+                setBooksShowHistory(false);
+                setBooksShowResults(false);
+              }}
+            />
+            <SearchInput
+              value={booksQuery}
+              placeholder={booksSearchType === 'book' ? "Ex.: 1984, Dom Casmurro, O Hobbit..." : "Ex.: Machado de Assis, Tolkien, C. S. Lewis..."}
+              loading={booksSearchLoading}
+              showCameraButton
+              mediaKind="book"
+              showSuggestions={(booksShowResults || booksShowHistory) && !booksLoading}
+              suggestions={booksSuggestions}
+              onChange={(v) => {
+                const n = v.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+                setBooksQuery(n);
+                if (normalize(n).length === 0) { setBooksShowResults(false); setBooksShowHistory(false); }
+              }}
+              onFocus={() => {
+                const n = normalize(booksQuery);
+                const hist = booksSearchType === 'book' ? recentBooks : recentAuthors;
+                if (n.length === 0 && hist.length > 0) { setBooksShowHistory(true); setBooksShowResults(false); }
+                else if (n.length >= 2 && booksSearchResults.length > 0) setBooksShowResults(true);
+              }}
+              onBlur={() => window.setTimeout(() => { setBooksShowResults(false); setBooksShowHistory(false); }, 100)}
+              onSubmit={runBooksAnalysis}
+              onSelectSuggestion={(title, poster) => { setBooksQuery(title); setSelectedBookPoster(poster || null); setBooksShowHistory(false); setBooksShowResults(false); }}
+            />
+            <DropdownField label="Tipo de análise" value={booksAnalysisType} isOpen={booksShowDropdown} onToggle={() => setBooksShowDropdown((v) => !v)} options={BOOKS_ANALYSIS_TYPES} onSelect={(v) => { setBooksAnalysisType(v as BooksAnalysisTypeOption); setBooksShowDropdown(false); }} />
+            <div>
+              <label className="block text-[#3A2E24] text-lg serif mb-1.5">Profundidade</label>
+              <SegmentedToggle value={booksDepthMode} onChange={(v) => setBooksDepthMode(v as BooksDepthMode)} options={[{ id: 'quick', label: 'RÁPIDA' }, { id: 'deep', label: 'PROFUNDA' }]} />
+            </div>
+            <ChipsRow chips={["Resumo", "Personagens", "Contexto", "Citações"]} value={booksFocusChip} onChange={(v) => setBooksFocusChip(v as BooksFocusChipOption | null)} />
+            <InterpretButton disabled={booksLoading || normalize(booksQuery).length === 0} loading={booksLoading} onClick={runBooksAnalysis} />
+            {booksError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{booksError}</p>}
+          </section>
+          {!booksResult && <div className={forceMobileView ? '' : 'md:hidden'}>{booksCards}</div>}
+        </div>
+
+        <div className={booksResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
+          {booksResult ? (
+            <DecifraResultScreen
+              result={booksResult}
+              title={booksSearchType === 'book' ? booksResult?.info?.originalTitle || booksQuery : booksQuery}
+              onNewSearch={() => setBooksResult(null)}
+              bannerImage={BOOKS_HERO_URL}
+              artistImage={selectedBookPoster || PREMIUM_AVATAR_URL}
+              mediaType="book"
+            />
+          ) : (
+            renderDesktopEmptyState('um livro ou autor', BookOpen, booksCards)
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const renderStore = () => (
     <StoreView
@@ -1782,15 +1877,16 @@ const App: React.FC = () => {
       }}
       onSubscribe={handleSubscribe}
       onOpenSupport={openSupport}
+      forceMobile={forceMobileView}
     />
   );
 
   const renderSettings = () => (
-    <div className="h-full flex flex-col gap-2">
+    <div className="h-full flex flex-col gap-3 max-w-3xl mx-auto w-full">
       <SettingsHeader />
       <PremiumAccountCard userPlan={userPlan} onClick={() => setShowAccountModal(true)} />
       <section className="space-y-2">
-        <h3 className="text-[1.7rem] serif text-[#2E241B] leading-none">Preferências</h3>
+        <h3 className="text-[1.45rem] serif text-[var(--dv-text)] leading-none">Preferências</h3>
         <div className="rounded-3xl bg-white border border-[#DED7CB] px-4">
           {isLoggedIn && isAdminEmail(userEmail) && (
             <SettingsRow
@@ -1811,49 +1907,57 @@ const App: React.FC = () => {
         </div>
       </section>
       <section className="space-y-2">
-        <h3 className="text-[1.45rem] serif text-[#2E241B] leading-none">Suporte</h3>
+        <h3 className="text-[1.45rem] serif text-[var(--dv-text)] leading-none">Suporte</h3>
         <SupportCard onClick={openSupport} />
       </section>
-      {restorePurchasesState === 'processingPayment' && <p className="text-sm text-[#6A5E52]">Restaurando compras...</p>}
+      {restorePurchasesState === 'processingPayment' && <p className="text-sm text-[var(--dv-text-muted)]">Restaurando compras...</p>}
     </div>
   );
 
   const renderHome = () => {
     const discoveries = [
-      { id: 'final', title: 'FINAL EXPLICADO', image: HOME_DISCOVERY_FINAL_URL },
-      { id: 'camadas', title: 'CAMADAS OCULTAS', image: HOME_DISCOVERY_CAMADAS_URL },
-      { id: 'mensagem', title: 'MENSAGEM CENTRAL', image: HOME_DISCOVERY_MENSAGEM_URL },
+      { id: 'final', title: 'FINAL EXPLICADO', subtitle: 'Desvende desfechos e viradas ocultas', image: HOME_DISCOVERY_FINAL_URL, targetTab: 'movies_series' as AppTab },
+      { id: 'camadas', title: 'CAMADAS OCULTAS', subtitle: 'Símbolos e referências nas entrelinhas', image: HOME_DISCOVERY_CAMADAS_URL, targetTab: 'books' as AppTab },
+      { id: 'mensagem', title: 'MENSAGEM CENTRAL', subtitle: 'A tese profunda por trás da obra', image: HOME_DISCOVERY_MENSAGEM_URL, targetTab: 'music' as AppTab },
     ];
 
     const progress = Math.min(100, Math.round(((recentMovies.length + recentSeries.length + recentBooks.length + recentTracks.length) / 12) * 100));
 
     return (
-      <div className="flex flex-col gap-3 sm:gap-5">
-        <div className={`grid grid-cols-1 ${forceMobileView ? '' : 'md:grid-cols-2'} gap-3 sm:gap-4 items-stretch`}>
-          <div className="min-h-[138px] md:min-h-[180px]">
-            <HomeHeroBanner onOpenSettings={() => setActiveTab('settings')} />
-          </div>
-
-          <div className="min-h-[116px]">
-            <HomeStatusCard
-              progress={progress}
-              onStatistics={() => setToast('Abrindo estatísticas...')}
-              onHistory={() => setToast('Abrindo histórico...')}
-            />
-          </div>
+      <div className={`flex flex-col ${forceMobileView ? 'justify-between h-[calc(100dvh-82px)] overflow-hidden gap-2' : 'justify-between h-[calc(100dvh-82px)] overflow-hidden gap-2 md:h-auto md:overflow-visible md:gap-5'}`}>
+        {/* Topo: Hero Wide no Desktop / Compacto no Mobile */}
+        <div className="shrink-0">
+          <HomeHeroBanner
+            onOpenSettings={() => setActiveTab('settings')}
+            onExplore={() => setActiveTab('movies_series')}
+            forceMobile={forceMobileView}
+          />
         </div>
 
-        <section className="flex flex-col gap-2">
-          <h3 className="text-[1.25rem] sm:text-[1.35rem] serif font-semibold text-[var(--dv-text)] leading-none">Acesso Rápido</h3>
-          <div className={`grid grid-cols-3 ${forceMobileView ? '' : 'md:grid-cols-6'} gap-2 sm:gap-3`}>
+        {/* Barra Horizontal de Status */}
+        <div className="shrink-0">
+          <HomeStatusCard
+            progress={progress}
+            onStatistics={() => setToast('Abrindo estatísticas...')}
+            onHistory={() => setToast('Abrindo histórico...')}
+            forceMobile={forceMobileView}
+          />
+        </div>
+
+        {/* Acesso Rápido */}
+        <section className="flex flex-col gap-1.5 md:gap-2.5 shrink-0">
+          <h3 className="text-[1.08rem] md:text-xs md:uppercase md:tracking-[0.16em] serif md:font-sans font-semibold text-[var(--dv-text)] md:text-[var(--dv-text-muted)] leading-none">
+            Acesso Rápido
+          </h3>
+          <div className={`grid grid-cols-3 ${forceMobileView ? '' : 'md:grid-cols-6'} gap-2 md:gap-3`}>
             {[
-              { title: 'Filmes e Séries', icon: Film, tab: 'movies_series' },
-              { title: 'Livros', icon: BookOpen, tab: 'books' },
-              { title: 'Músicas', icon: Music2, tab: 'music' },
-              { title: 'Favoritos', icon: Heart, tab: 'home' },
-              { title: 'Tendências', icon: TrendingUp, tab: 'home' },
-              { title: 'Loja', icon: ShoppingBag, tab: 'store' },
-            ].map(({ title, icon: Icon, tab }) => (
+              { title: 'Filmes e Séries', sub: 'Cinema e séries', icon: Film, tab: 'movies_series' },
+              { title: 'Livros', sub: 'Literatura e subtexto', icon: BookOpen, tab: 'books' },
+              { title: 'Músicas', sub: 'Letras e emoção', icon: Music2, tab: 'music' },
+              { title: 'Favoritos', sub: 'Obras salvas', icon: Heart, tab: 'home' },
+              { title: 'Tendências', sub: 'Em alta hoje', icon: TrendingUp, tab: 'home' },
+              { title: 'Loja', sub: 'Planos Premium', icon: ShoppingBag, tab: 'store' },
+            ].map(({ title, sub, icon: Icon, tab }) => (
               <button
                 key={title}
                 onClick={() => {
@@ -1861,31 +1965,64 @@ const App: React.FC = () => {
                   else if (tab === 'home' && title === 'Tendências') setToast('Abrindo tendências...');
                   else setActiveTab(tab as AppTab);
                 }}
-                className="min-h-[72px] sm:min-h-[84px] rounded-[1rem] bg-[var(--dv-surface)] border border-[var(--dv-border)] shadow-[0_4px_12px_rgba(0,0,0,0.14)] p-2 flex flex-col items-center justify-center gap-1.5 hover:border-[var(--dv-primary)] transition-colors"
+                className={`${forceMobileView ? 'min-h-[62px]' : 'min-h-[62px] md:min-h-[104px]'} rounded-[1rem] md:rounded-2xl bg-[var(--dv-surface)] border border-[var(--dv-border)] shadow-[0_4px_12px_rgba(0,0,0,0.14)] p-2 md:p-3 flex flex-col items-center justify-center gap-1 md:gap-1.5 hover:border-[var(--dv-primary)] transition-colors cursor-pointer`}
               >
-                <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] flex items-center justify-center text-[var(--dv-primary)]">
-                  <Icon size={16} strokeWidth={1.6} />
+                <span className="w-7 h-7 md:w-10 md:h-10 rounded-full md:rounded-xl bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] flex items-center justify-center text-[var(--dv-primary)]">
+                  <Icon size={15} strokeWidth={1.6} />
                 </span>
-                <span className="text-[0.66rem] sm:text-xs leading-tight text-center serif font-semibold text-[var(--dv-text)]">{title}</span>
+                <span className="text-[0.64rem] md:text-xs leading-tight text-center serif font-semibold text-[var(--dv-text)]">{title}</span>
+                {!forceMobileView && (
+                  <span className="hidden md:block text-[10px] text-[var(--dv-text-muted)] text-center leading-tight">{sub}</span>
+                )}
               </button>
             ))}
           </div>
         </section>
 
-        <section className="flex flex-col gap-2 pb-2">
-          <h3 className="text-[1.25rem] sm:text-[1.35rem] serif font-semibold text-[var(--dv-text)] leading-none">Sua Descoberta Hoje</h3>
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl">
+        {/* Sua Descoberta Hoje */}
+        <section className="flex flex-col gap-1.5 md:gap-2.5 min-h-0">
+          <h3 className="text-[1.08rem] md:text-xs md:uppercase md:tracking-[0.16em] serif md:font-sans font-semibold text-[var(--dv-text)] md:text-[var(--dv-text-muted)] leading-none">
+            Sua Descoberta Hoje
+          </h3>
+          <div className={`grid grid-cols-3 gap-2 ${forceMobileView ? '' : 'md:gap-4'}`}>
             {discoveries.map((card) => (
               <button
                 key={card.id}
-                onClick={() => setToast(`Sugestão "${card.title}" aplicada.`)}
-                className="relative w-full aspect-square rounded-2xl overflow-hidden shadow-md text-left bg-[var(--dv-surface)] border border-[var(--dv-border)] hover:border-[var(--dv-primary)]"
+                onClick={() => {
+                  setActiveTab(card.targetTab);
+                  setToast(`Sugestão "${card.title}" aplicada.`);
+                }}
+                className={`relative w-full ${forceMobileView ? 'aspect-[1.04]' : 'aspect-[1.04] md:aspect-[16/9]'} rounded-2xl overflow-hidden shadow-md text-left bg-[var(--dv-surface)] border border-[var(--dv-border)] hover:border-[var(--dv-primary)] group cursor-pointer`}
               >
-                <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-cover object-center" />
+                <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
+                {!forceMobileView && (
+                  <div className="hidden md:flex absolute inset-0 bg-gradient-to-t from-[#181511]/90 via-[#181511]/25 to-transparent flex-col justify-end p-4">
+                    <div className="flex items-end justify-between gap-2">
+                      <div>
+                        <p className="serif text-base font-bold text-[#E5D6BA] leading-tight">{card.title}</p>
+                        <p className="text-xs text-[#E5D6BA]/80 mt-0.5">{card.subtitle}</p>
+                      </div>
+                      <span className="w-7 h-7 rounded-full border border-[#C1A477]/50 bg-[#181511]/60 flex items-center justify-center text-[#C1A477] shrink-0">
+                        <ChevronRight size={14} />
+                      </span>
+                    </div>
+                  </div>
+                )}
               </button>
             ))}
           </div>
         </section>
+
+        {!forceMobileView && (
+          <footer className="hidden md:block text-center pt-4 pb-2 border-t border-[var(--dv-border)]/50">
+            <p className="editorial italic text-xs text-[var(--dv-text-muted)]">
+              “Toda obra esconde um segredo.”
+            </p>
+            <p className="text-[10px] tracking-[0.22em] uppercase text-[var(--dv-text-muted)]/70 mt-1">
+              FERTAISE TECH
+            </p>
+          </footer>
+        )}
       </div>
     );
   };
@@ -1922,13 +2059,24 @@ const App: React.FC = () => {
     };
   }, [showSplash]);
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   const forceMobileView = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'mobile',
     []
   );
 
+  const sidebarItems: Array<{ id: AppTab; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }> }> = [
+    { id: 'home', label: 'Início', icon: House },
+    { id: 'movies_series', label: 'Filmes e Séries', icon: Film },
+    { id: 'books', label: 'Livros', icon: BookOpen },
+    { id: 'music', label: 'Músicas', icon: Music2 },
+    { id: 'store', label: 'Loja Premium', icon: ShoppingBag },
+    { id: 'settings', label: 'Configurações', icon: Settings },
+  ];
+
   return (
-    <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark' : 'theme-light'} bg-[var(--dv-bg)] text-[var(--dv-text)] flex flex-col dv-parchment-texture`}>
+    <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark' : 'theme-light'} bg-[var(--dv-bg)] text-[var(--dv-text)] flex flex-col ${forceMobileView ? '' : 'md:flex-row'} dv-parchment-texture`}>
       {showSplash && (
         <div
           className={`fixed inset-0 z-[5000] bg-[#181511] flex items-center justify-center transition-opacity duration-500 ${splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
@@ -1941,53 +2089,135 @@ const App: React.FC = () => {
           />
         </div>
       )}
+
+      {/* Sidebar Lateral Desktop estilo Exegese Pura & Simples */}
       {!forceMobileView && (
-      <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[var(--dv-border)] bg-[var(--dv-nav-bg)]/95 backdrop-blur-md">
-        <div className="w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-3 text-left">
-            <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" className="w-9 h-9 rounded-full object-cover border border-[var(--dv-primary)]" />
-            <div>
-              <span className="serif text-lg font-bold tracking-[0.08em] text-[var(--dv-text)] block leading-none">DECIFRA DA VINCI</span>
-              <span className="editorial italic text-[11px] text-[var(--dv-primary)]">Toda obra esconde um segredo.</span>
-            </div>
-          </button>
-          <div className="flex items-center gap-1">
-            {[
-              { id: 'home' as AppTab, label: 'Home' },
-              { id: 'movies_series' as AppTab, label: 'Filmes e Séries' },
-              { id: 'books' as AppTab, label: 'Livros' },
-              { id: 'music' as AppTab, label: 'Músicas' },
-              { id: 'store' as AppTab, label: 'Loja' },
-              { id: 'settings' as AppTab, label: 'Config.' },
-            ].map((item) => (
+        <aside
+          className={`hidden md:flex flex-col justify-between shrink-0 sticky top-0 h-dvh border-r border-[var(--dv-border)] bg-[var(--dv-nav-bg)] transition-all duration-200 z-[900] ${
+            sidebarCollapsed ? 'w-[78px] px-2.5 py-4' : 'w-64 px-4 py-5'
+          }`}
+        >
+          <div className="space-y-4">
+            {/* Marca + Botão recolher */}
+            <div className="flex items-center justify-between gap-2">
               <button
-                key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-                  activeTab === item.id
-                    ? 'bg-[#642D2D] text-[#E5D6BA] border border-[#C1A477]/45'
-                    : 'text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] hover:bg-[var(--dv-surface)]'
-                }`}
+                onClick={() => setActiveTab('home')}
+                className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
               >
-                {item.label}
+                <img
+                  src="/brand/logo-circular-512.png"
+                  alt="Decifra Da Vinci"
+                  className="w-10 h-10 rounded-full object-cover border border-[var(--dv-primary)] shrink-0 shadow"
+                />
+                {!sidebarCollapsed && (
+                  <div className="min-w-0">
+                    <span className="serif text-base font-bold tracking-[0.08em] text-[var(--dv-text)] block leading-none truncate">
+                      DECIFRA
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--dv-primary)] block mt-1">
+                      DA VINCI
+                    </span>
+                  </div>
+                )}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                className="w-8 h-8 rounded-lg border border-[var(--dv-border)] bg-[var(--dv-surface)] text-[var(--dv-text-muted)] hover:text-[var(--dv-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label={sidebarCollapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+              >
+                {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+              </button>
+            </div>
+
+            {/* Card do Usuário */}
+            <button
+              type="button"
+              onClick={() => (isLoggedIn ? setShowAccountModal(true) : setShowLoginModal(true))}
+              className={`w-full rounded-2xl bg-[var(--dv-surface)] border border-[var(--dv-border)] hover:border-[var(--dv-primary)] transition-colors flex items-center gap-3 text-left cursor-pointer ${
+                sidebarCollapsed ? 'p-1.5 justify-center' : 'p-2.5'
+              }`}
+            >
+              <img
+                src={userProfile?.photoURL || PREMIUM_AVATAR_URL}
+                alt="Usuário"
+                className="w-9 h-9 rounded-full object-cover border border-[var(--dv-primary)]/60 shrink-0"
+              />
+              {!sidebarCollapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-[var(--dv-text)] truncate">
+                    {isLoggedIn ? (userProfile?.displayName || userEmail || 'Minha Conta') : 'Entrar na conta'}
+                  </p>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[var(--dv-icon-bg)] border border-[var(--dv-border)] text-[9px] font-extrabold uppercase tracking-wider text-[var(--dv-primary)]">
+                    {userPlan === 'premium' ? 'PREMIUM' : 'FREE'}
+                  </span>
+                </div>
+              )}
+            </button>
+
+            {/* Navegação Vertical */}
+            <div className="space-y-1 pt-1">
+              {sidebarItems.map(({ id, label, icon: Icon }) => {
+                const isActive = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    title={sidebarCollapsed ? label : undefined}
+                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all cursor-pointer ${
+                      sidebarCollapsed ? 'justify-center px-2' : ''
+                    } ${
+                      isActive
+                        ? 'bg-[#C1A477]/20 text-[var(--dv-primary)] border border-[#C1A477]/45 font-semibold shadow-sm'
+                        : 'text-[var(--dv-text-muted)] hover:text-[var(--dv-text)] hover:bg-[var(--dv-surface)] border border-transparent'
+                    }`}
+                  >
+                    <Icon size={18} strokeWidth={1.7} className="shrink-0" />
+                    {!sidebarCollapsed && <span className="truncate">{label}</span>}
+                  </button>
+                );
+              })}
+
+              {isLoggedIn && isAdminEmail(userEmail) && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdminDashboard(true)}
+                  title={sidebarCollapsed ? 'Painel Admin' : undefined}
+                  className={`w-full mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold border border-[var(--dv-border)] bg-[var(--dv-surface)] text-[var(--dv-text)] hover:border-[var(--dv-primary)] transition-colors cursor-pointer ${
+                    sidebarCollapsed ? 'justify-center px-2' : ''
+                  }`}
+                >
+                  <Shield size={18} strokeWidth={1.7} className="text-[var(--dv-primary)] shrink-0" />
+                  {!sidebarCollapsed && <span className="truncate">Painel Admin</span>}
+                </button>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => (isLoggedIn ? setShowAccountModal(true) : setShowLoginModal(true))}
-            className="px-3.5 py-1.5 rounded-full border border-[var(--dv-border)] bg-[var(--dv-surface)] text-xs font-semibold text-[var(--dv-text)] hover:border-[var(--dv-primary)] transition-colors"
-          >
-            {isLoggedIn ? (userPlan === 'premium' ? 'Premium' : 'Minha Conta') : 'Entrar'}
-          </button>
-        </div>
-      </header>
+
+          {!sidebarCollapsed && (
+            <div className="pt-4 border-t border-[var(--dv-border)] text-center">
+              <p className="editorial italic text-[11px] text-[var(--dv-text-muted)]">
+                “Toda obra esconde um segredo.”
+              </p>
+              <p className="text-[9px] tracking-[0.22em] uppercase text-[var(--dv-text-muted)]/70 mt-1">
+                FERTAISE TECH
+              </p>
+            </div>
+          )}
+        </aside>
       )}
 
-      <div className={`w-full ${forceMobileView ? 'max-w-[390px] shadow-2xl border-x border-[#DED7CB]' : 'max-w-5xl'} mx-auto flex-1 flex flex-col mobile-shell`}>
+      <div className={`w-full ${forceMobileView ? 'max-w-[390px] shadow-2xl border-x border-[#DED7CB] mx-auto' : 'flex-1 min-w-0'} flex flex-col mobile-shell`}>
         <main
-          className={`w-full px-4 ${forceMobileView ? 'pt-3 pb-24' : 'sm:px-6 pt-3 sm:pt-5 pb-24 md:pb-10'} flex-1`}
+          className={`w-full ${
+            forceMobileView
+              ? 'px-3.5 pt-2.5 pb-20'
+              : activeTab === 'home' || activeTab === 'store'
+              ? 'px-3.5 pt-2.5 pb-[70px] md:max-w-7xl md:mx-auto md:px-8 md:py-6'
+              : 'px-3.5 pt-3 pb-24 md:max-w-7xl md:mx-auto md:px-8 md:py-6'
+          } flex-1`}
         >
           {(musicLoading || moviesLoading || booksLoading) && (
             <DecipheringOverlay 

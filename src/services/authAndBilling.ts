@@ -43,15 +43,20 @@ export async function logoutUser(): Promise<void> {
   await signOut(auth);
 }
 
-export async function startMercadoPagoCheckout(planId: FrontendPlanId): Promise<{
+export async function startMercadoPagoCheckout(
+  planId: FrontendPlanId,
+  tier: 'vip' | 'premium' = 'premium'
+): Promise<{
   checkoutUrl?: string;
   initPoint?: string;
   sandboxInitPoint?: string;
   preferenceId?: string;
 }> {
   const call = httpsCallable(functions, 'createCheckout');
+  const mappedCycle = PLAN_MAP[planId];
+  const backendPlanId = tier === 'vip' ? `vip_${mappedCycle}` : mappedCycle;
   const res = await call({
-    planId: PLAN_MAP[planId],
+    planId: backendPlanId,
     returnOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
   });
   return res.data as {

@@ -4,17 +4,25 @@ import { defineSecret } from "firebase-functions/params";
 const mercadoPagoToken = defineSecret("MERCADO_PAGO_ACCESS_TOKEN");
 
 const PRICES: Record<string, number> = {
+  vip_mensal: 7.90,
+  vip_trimestral: 19.90,
+  vip_semestral: 32.90,
+  vip_anual: 51.90,
   mensal: 14.90,
   trimestral: 37.90,
   semestral: 59.90,
-  anual: 99.90,
+  anual: 97.90,
 };
 
 const PLAN_LABELS: Record<string, string> = {
-  mensal: "Decifra Premium — Mensal",
-  trimestral: "Decifra Premium — Trimestral",
-  semestral: "Decifra Premium — Semestral",
-  anual: "Decifra Premium — Anual",
+  vip_mensal: "Decifra Da Vinci VIP — Mensal",
+  vip_trimestral: "Decifra Da Vinci VIP — Trimestral",
+  vip_semestral: "Decifra Da Vinci VIP — Semestral",
+  vip_anual: "Decifra Da Vinci VIP — Anual",
+  mensal: "Decifra Da Vinci Premium — Mensal",
+  trimestral: "Decifra Da Vinci Premium — Trimestral",
+  semestral: "Decifra Da Vinci Premium — Semestral",
+  anual: "Decifra Da Vinci Premium — Anual",
 };
 
 export const createCheckout = onCall(
