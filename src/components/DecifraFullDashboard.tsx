@@ -420,40 +420,203 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
     'Análise Exegética Decifra'
   );
 
-  const handleDownloadPdf = async () => {
-    if (!contentRef.current || exportingPdf) return;
-    setExportingPdf(true);
-    try {
-      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-        import('html2canvas'),
-        import('jspdf'),
-      ]);
-      const canvas = await html2canvas(contentRef.current, {
-        scale: 1.5,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#F4EFE6',
-        ignoreElements: (el) => el.classList?.contains('no-print'),
-      });
+  const [pdfFeedback, setPdfFeedback] = useState<string | null>(null);
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+  const handleDownloadPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    setPdfFeedback(null);
+    try {
+      const { jsPDF } = await import('jspdf');
       const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
-      const imgW = pageW;
-      const imgH = (canvas.height * imgW) / canvas.width;
+      const margin = 16;
+      const contentW = pageW - margin * 2;
+      let y = 18;
 
-      let heightLeft = imgH;
-      let position = 0;
+      const safeText = (val?: string | null) =>
+        String(val || '')
+          .replace(/[\u2018\u2019]/g, "'")
+          .replace(/[\u201C\u201D]/g, '"')
+          .replace(/[\u2013\u2014]/g, '-')
+          .replace(/\u2026/g, '...')
+          .replace(/\s+/g, ' ')
+          .trim();
 
-      pdf.addImage(imgData, 'JPEG', 0, position, imgW, imgH);
-      heightLeft -= pageH;
+      const ensureSpace = (needed: number) => {
+        if (y + needed > pageH - 18) {
+          pdf.addPage();
+          // Fundo pergaminho suave em cada nova página
+          pdf.setFillColor(244, 239, 230);
+          pdf.rect(0, 0, pageW, pageH, 'F');
+          y = 18;
+        }
+      };
 
-      while (heightLeft > 0) {
-        position = heightLeft - imgH;
-        pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, position, imgW, imgH);
-        heightLeft -= pageH;
+      const addSectionHeading = (eyebrow: string, heading: string) => {
+        ensureSpace(20);
+        y += 4;
+        pdf.setDrawColor(193, 164, 119);
+        pdf.setLineWidth(0.4);
+        pdf.line(margin, y, pageW - margin, y);
+        y += 6;
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8);
+        pdf.setTextColor(158, 101, 15);
+        pdf.text(safeText(eyebrow).toUpperCase(), margin, y);
+        y += 5.5;
+        pdf.setFont('times', 'bold');
+        pdf.setFontSize(15);
+        pdf.setTextColor(35, 27, 20);
+        const hLines = pdf.splitTextToSize(safeText(heading), contentW);
+        pdf.text(hLines, margin, y);
+        y += hLines.length * 6.2 + 2;
+      };
+
+      const addParagraph = (text: string, opts?: { bold?: boolean; italic?: boolean; size?: number; color?: [number, number, number] }) => {
+        const cleaned = safeText(text);
+        if (!cleaned) return;
+        const size = opts?.size ?? 10.5;
+        const style = opts?.bold ? 'bold' : opts?.italic ? 'italic' : 'normal';
+        pdf.setFont('helvetica', style);
+        pdf.setFontSize(size);
+        const [r, g, b] = opts?.color ?? [42, 33, 25];
+        pdf.setTextColor(r, g, b);
+        const lines = pdf.splitTextToSize(cleaned, contentW);
+        const lineH = size * 0.45;
+        for (const line of lines) {
+          ensureSpace(lineH + 2);
+          pdf.text(line, margin, y);
+          y += lineH;
+        }
+        y += 2.5;
+      };
+
+      // Página 1: Fundo pergaminho + Cabeçalho Da Vinci
+      pdf.setFillColor(244, 239, 230);
+      pdf.rect(0, 0, pageW, pageH, 'F');
+
+      // Faixa superior escura renascentista
+      pdf.setFillColor(24, 21, 17);
+      pdf.roundedRect(margin, y - 4, contentW, 38, 3, 3, 'F');
+      pdf.setDrawColor(193, 164, 119);
+      pdf.setLineWidth(0.5);
+      pdf.roundedRect(margin, y - 4, contentW, 38, 3, 3, 'S');
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(193, 164, 119);
+      pdf.text('DECIFRA DA VINCI  |  DOSSIE EDITORIAL', margin + 6, y + 4);
+
+      pdf.setFont('times', 'bold');
+      pdf.setFontSize(20);
+      pdf.setTextColor(229, 214, 186);
+      const titleLines = pdf.splitTextToSize(safeText(title), contentW - 12);
+      pdf.text(titleLines.slice(0, 2), margin + 6, y + 13);
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9.5);
+      pdf.setTextColor(170, 153, 128);
+      pdf.text(
+        safeText(`${genreDisplay}  •  ${yearDisplay}  •  ${labels.creatorLabel}: ${creatorName}`),
+        margin + 6,
+        y + 28
+      );
+      y += 42;
+
+      // Métricas principais
+      const metricsLine = heroMetricCards.map((m) => `${m.label}: ${m.value}`).join('   |   ');
+      if (metricsLine) {
+        addParagraph(metricsLine, { bold: true, size: 9.5, color: [100, 45, 45] });
+      }
+
+      // 1. Visão Geral & Sinopse
+      addSectionHeading('VISAO GERAL', 'Sinopse e Essencia da Obra');
+      if (result.info?.synopsis) addParagraph(result.info.synopsis);
+      if (result.whyWatch) addParagraph(`Por que importa: ${result.whyWatch}`, { italic: true });
+      if (result.exegesis?.centralThesis) {
+        addParagraph(`Tese Central: ${result.exegesis.centralThesis}`, { bold: true, color: [100, 45, 45] });
+      }
+
+      // 2. Avaliações / Notas
+      if (ratings.length > 0) {
+        addSectionHeading('AVALIACAO', labels.numbersTitle);
+        ratings.forEach((r) => {
+          addParagraph(`• ${r.criterion} (${formatScore(r.score)}/10): ${r.explanation || ''}`, { size: 10 });
+        });
+      }
+
+      // 3. História / Atos
+      if (storyActs.length > 0) {
+        addSectionHeading(labels.storyEyebrow, labels.storyTitle);
+        storyActs.forEach((act) => {
+          addParagraph(`${act.badge} — ${act.title}`, { bold: true, size: 10.5, color: [100, 45, 45] });
+          addParagraph(act.body, { size: 10 });
+        });
+      }
+
+      // 4. Personagens & Conflitos
+      if ((result.characters?.length || 0) > 0 || (result.characterConflicts?.length || 0) > 0) {
+        addSectionHeading(labels.castEyebrow, labels.castTitle);
+        (result.characters || []).slice(0, 6).forEach((ch) => {
+          addParagraph(`• ${ch.name} (${ch.dramaticFunction}): ${ch.description || ''}`, { size: 10 });
+        });
+        (result.characterConflicts || []).slice(0, 4).forEach((cf) => {
+          addParagraph(
+            `• ${cf.name}: ${cf.centralDesire || ''} | Conflito: ${cf.internalContradiction || cf.hiddenFear || ''}`,
+            { size: 10 }
+          );
+        });
+      }
+
+      // 5. Simbolismos & Curiosidades
+      if (curiositiesList.length > 0) {
+        addSectionHeading('CAMADAS OCULTAS', 'Simbolismos e Curiosidades');
+        curiositiesList.forEach((item, idx) => {
+          addParagraph(`${idx + 1}. ${item}`, { size: 10 });
+        });
+      }
+
+      // 6. Grandes Pensadores
+      if ((result.perspectives?.length || 0) > 0) {
+        addSectionHeading('VISOES EXEGETICAS', 'A Obra pelos Grandes Pensadores');
+        (result.perspectives || []).slice(0, 10).forEach((p) => {
+          const thinkerName = p.name || p.source || 'Pensador';
+          const thinkerBody = p.interpretation || p.commentary || p.impactPhrase || p.quote || p.intro || '';
+          addParagraph(`${thinkerName}: ${thinkerBody}`, { size: 10 });
+        });
+      }
+
+      // 7. Reflexão & Síntese
+      if (reflectionCards.length > 0) {
+        addSectionHeading('REFLEXAO', 'Sintese e Licoes');
+        reflectionCards.forEach((card) => {
+          addParagraph(`${card.title}`, { bold: true, size: 10.5 });
+          addParagraph(card.body, { size: 10 });
+        });
+      }
+
+      // 8. Minhas Notas Pessoais (se houver)
+      if (personalNote.trim() || personalScore.trim()) {
+        addSectionHeading('CADERNO PESSOAL', 'Minhas Anotacoes');
+        if (personalScore.trim()) addParagraph(`Minha Nota: ${personalScore}/10`, { bold: true });
+        if (personalNote.trim()) addParagraph(personalNote);
+      }
+
+      // Rodapé em todas as páginas
+      const totalPages = pdf.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        pdf.setPage(i);
+        pdf.setFont('helvetica', 'italic');
+        pdf.setFontSize(8);
+        pdf.setTextColor(120, 105, 90);
+        pdf.text(
+          `Decifra Da Vinci — Toda obra esconde um segredo.   |   Pagina ${i} de ${totalPages}`,
+          pageW / 2,
+          pageH - 8,
+          { align: 'center' }
+        );
       }
 
       const slug = title
@@ -462,9 +625,25 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
-      pdf.save(`decifra-da-vinci-${slug || 'obra'}.pdf`);
+      const filename = `decifra-da-vinci-${slug || 'obra'}.pdf`;
+
+      // Download compatível com Desktop, Chrome Android e WebView
+      const blob = pdf.output('blob');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      setPdfFeedback('PDF baixado com sucesso!');
+      window.setTimeout(() => setPdfFeedback(null), 3500);
     } catch (err) {
       console.error('Erro ao gerar PDF:', err);
+      setPdfFeedback('Não foi possível gerar o PDF agora. Tente novamente.');
+      window.setTimeout(() => setPdfFeedback(null), 4000);
     } finally {
       setExportingPdf(false);
     }
@@ -556,6 +735,11 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
             <span className="hidden md:inline text-[11px] uppercase tracking-[0.16em] text-[#7D6B58] font-semibold">
               Modo Dashboard Completo
             </span>
+            {pdfFeedback && (
+              <span className="text-[11px] font-semibold text-[#642D2D] bg-[#FAF7F1] border border-[#C1A477]/60 rounded-full px-2.5 py-1">
+                {pdfFeedback}
+              </span>
+            )}
             <button
               type="button"
               disabled={exportingPdf}

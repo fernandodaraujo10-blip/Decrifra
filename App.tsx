@@ -1924,9 +1924,9 @@ const App: React.FC = () => {
     const progress = Math.min(100, Math.round(((recentMovies.length + recentSeries.length + recentBooks.length + recentTracks.length) / 12) * 100));
 
     return (
-      <div className={`flex flex-col ${forceMobileView ? 'h-[calc(100dvh-78px)] overflow-hidden gap-3' : 'h-[calc(100dvh-78px)] overflow-hidden gap-3 md:h-auto md:overflow-visible md:gap-5'}`}>
+      <div className={`flex flex-col ${forceMobileView ? 'h-[calc(100dvh-84px)] overflow-hidden gap-2.5' : 'h-[calc(100dvh-84px)] overflow-hidden gap-2.5 md:h-auto md:overflow-visible md:gap-5'}`}>
         {/* Topo: Hero Wide no Desktop / Proporcional no Mobile */}
-        <div className={forceMobileView ? 'flex-[1.15] min-h-[112px]' : 'flex-[1.15] min-h-[112px] md:flex-none'}>
+        <div className={forceMobileView ? 'flex-[1.2] min-h-[112px]' : 'flex-[1.2] min-h-[112px] md:flex-none'}>
           <HomeHeroBanner
             onOpenSettings={() => setActiveTab('settings')}
             onExplore={() => setActiveTab('movies_series')}
@@ -1935,7 +1935,7 @@ const App: React.FC = () => {
         </div>
 
         {/* Barra Horizontal de Status */}
-        <div className={forceMobileView ? 'flex-[0.95] min-h-[102px]' : 'flex-[0.95] min-h-[102px] md:flex-none'}>
+        <div className={forceMobileView ? 'flex-[1.05] min-h-[100px]' : 'flex-[1.05] min-h-[100px] md:flex-none'}>
           <HomeStatusCard
             progress={progress}
             onStatistics={() => setToast('Abrindo estatísticas...')}
@@ -1945,7 +1945,7 @@ const App: React.FC = () => {
         </div>
 
         {/* Acesso Rápido */}
-        <section className={`flex flex-col gap-2 ${forceMobileView ? 'flex-[1.45] min-h-0' : 'flex-[1.45] min-h-0 md:flex-none md:gap-2.5'}`}>
+        <section className={`flex flex-col gap-1.5 ${forceMobileView ? 'flex-[1.55] min-h-0' : 'flex-[1.55] min-h-0 md:flex-none md:gap-2.5'}`}>
           <h3 className="text-[1.12rem] md:text-xs md:uppercase md:tracking-[0.16em] serif md:font-sans font-semibold text-[var(--dv-text)] md:text-[var(--dv-text-muted)] leading-none shrink-0">
             Acesso Rápido
           </h3>
@@ -1980,11 +1980,11 @@ const App: React.FC = () => {
         </section>
 
         {/* Sua Descoberta Hoje */}
-        <section className={`flex flex-col gap-2 ${forceMobileView ? 'flex-[1.35] min-h-0' : 'flex-[1.35] min-h-0 md:flex-none md:gap-2.5'}`}>
+        <section className={`flex flex-col gap-1.5 shrink-0 ${forceMobileView ? '' : 'md:gap-2.5'}`}>
           <h3 className="text-[1.12rem] md:text-xs md:uppercase md:tracking-[0.16em] serif md:font-sans font-semibold text-[var(--dv-text)] md:text-[var(--dv-text-muted)] leading-none shrink-0">
             Sua Descoberta Hoje
           </h3>
-          <div className={`grid grid-cols-3 gap-2.5 ${forceMobileView ? 'flex-1 min-h-0' : 'flex-1 min-h-0 md:flex-none md:gap-4'}`}>
+          <div className={`grid grid-cols-3 gap-2.5 ${forceMobileView ? '' : 'md:gap-4'}`}>
             {discoveries.map((card) => (
               <button
                 key={card.id}
@@ -1992,7 +1992,7 @@ const App: React.FC = () => {
                   setActiveTab(card.targetTab);
                   setToast(`Sugestão "${card.title}" aplicada.`);
                 }}
-                className={`relative w-full ${forceMobileView ? 'h-full' : 'h-full md:h-auto md:aspect-[16/9]'} rounded-2xl overflow-hidden shadow-md text-left bg-[var(--dv-surface)] border border-[var(--dv-border)] hover:border-[var(--dv-primary)] group cursor-pointer`}
+                className={`relative w-full ${forceMobileView ? 'aspect-square' : 'aspect-square md:aspect-[16/9]'} rounded-2xl overflow-hidden shadow-md text-left bg-[var(--dv-surface)] border border-[var(--dv-border)] hover:border-[var(--dv-primary)] group cursor-pointer`}
               >
                 <img src={card.image} alt={card.title} className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300" />
                 {!forceMobileView && (
