@@ -3,21 +3,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.verifyPlayPurchase = void 0;
 const node_crypto_1 = require("node:crypto");
 const https_1 = require("firebase-functions/v2/https");
-const params_1 = require("firebase-functions/params");
 const firestore_1 = require("firebase-admin/firestore");
-const PLAY_PACKAGE_NAME = "com.decifra.app";
+const PLAY_PACKAGE_NAME = "com.fertaisetech.decifradavinci";
 const VALID_SKUS = new Set([
     "decifra_mensal",
     "decifra_trimestral",
     "decifra_semestral",
     "decifra_anual",
 ]);
-/**
- * Secret opcional com o JSON da Service Account vinculada ao Google Play Console
- * (permissão: "Ver dados financeiros" / "Gerenciar pedidos e assinaturas").
- * Configure via: firebase functions:secrets:set PLAY_SERVICE_ACCOUNT_JSON
- */
-const playServiceAccountJson = (0, params_1.defineSecret)("PLAY_SERVICE_ACCOUNT_JSON");
 function base64Url(input) {
     return Buffer.from(input)
         .toString("base64")
@@ -64,7 +57,6 @@ async function getGooglePlayAccessToken(serviceAccountRaw) {
  */
 exports.verifyPlayPurchase = (0, https_1.onCall)({
     region: "southamerica-east1",
-    secrets: [playServiceAccountJson],
 }, async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "Usuário não autenticado.");
@@ -73,7 +65,7 @@ exports.verifyPlayPurchase = (0, https_1.onCall)({
     if (!sku || !VALID_SKUS.has(sku) || !purchaseToken || purchaseToken.length < 10) {
         throw new https_1.HttpsError("invalid-argument", "Dados da compra Google Play inválidos.");
     }
-    const saRaw = playServiceAccountJson.value();
+    const saRaw = process.env.PLAY_SERVICE_ACCOUNT_JSON;
     if (!saRaw) {
         throw new https_1.HttpsError("failed-precondition", "Validação Google Play ainda não configurada no servidor (PLAY_SERVICE_ACCOUNT_JSON).");
     }

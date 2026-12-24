@@ -2,7 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { MovieAnalysis } from "./types";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 export type AnalysisMode = 'direto' | 'reflexivo' | 'profundo';
@@ -340,6 +340,30 @@ export const interpretMovie = onCall(
       if (cachedSnap.exists) {
         const cachedData = cachedSnap.data() as { analysis?: MovieAnalysis } | undefined;
         if (cachedData?.analysis) {
+          // Registra telemetria da pesquisa mesmo quando servida do cache
+          await Promise.allSettled([
+            db.collection("search_logs").add({
+              uid: uid || null,
+              query: String(movieName),
+              type: String(type),
+              mode: String(mode),
+              fromCache: true,
+              createdAt: Timestamp.now(),
+            }),
+            ...(uid
+              ? [
+                  db.doc(`users/${uid}`).set(
+                    {
+                      totalSearches: FieldValue.increment(1),
+                      lastSearchQuery: String(movieName),
+                      lastSearchAt: Timestamp.now(),
+                      lastActiveAt: Timestamp.now(),
+                    },
+                    { merge: true }
+                  ),
+                ]
+              : []),
+          ]);
           return cachedData.analysis;
         }
       }
@@ -385,7 +409,7 @@ export const interpretMovie = onCall(
 
       console.timeEnd("GeminiAnalysis");
 
-      // 3. Salvar no cache compartilhado e atualizar cota do usuário
+      // 3. Salvar no cache compartilhado, registrar log de pesquisa e atualizar cota do usuário
       await Promise.allSettled([
         db.doc(`analyses_cache/${cacheKey}`).set({
           movieName: String(movieName),
@@ -394,14 +418,34 @@ export const interpretMovie = onCall(
           analysis: response,
           updatedAt: Timestamp.now(),
         }),
+        db.collection("search_logs").add({
+          uid: uid || null,
+          query: String(movieName),
+          type: String(type),
+          mode: String(mode),
+          fromCache: false,
+          createdAt: Timestamp.now(),
+        }),
         ...(uid
           ? [
               db.runTransaction(async (tx) => {
                 const ref = db.doc(`users/${uid}`);
                 const snap = await tx.get(ref);
-                const data = snap.data() as { usageDate?: string; usageDaily?: number } | undefined;
+                const data = snap.data() as { usageDate?: string; usageDaily?: number; totalSearches?: number } | undefined;
                 const nextCount = data?.usageDate === todayKey ? (data?.usageDaily ?? 0) + 1 : 1;
-                tx.set(ref, { usageDate: todayKey, usageDaily: nextCount }, { merge: true });
+                const nextTotal = (data?.totalSearches ?? 0) + 1;
+                tx.set(
+                  ref,
+                  {
+                    usageDate: todayKey,
+                    usageDaily: nextCount,
+                    totalSearches: nextTotal,
+                    lastSearchQuery: String(movieName),
+                    lastSearchAt: Timestamp.now(),
+                    lastActiveAt: Timestamp.now(),
+                  },
+                  { merge: true }
+                );
               }),
             ]
           : []),

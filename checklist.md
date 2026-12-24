@@ -62,3 +62,14 @@
 - [x] Implementar Fase 2 (Mobile Premium) do Dashboard Completo: mini-pôster alinhado ao título sem cortes na dobra, fundo atmosférico enquadrado no topo, notas reais TMDB/OMDb nos cards do Hero e correção definitiva do pôster no modo tradicional
 - [x] Exibir todas as 7 abas de navegação do Dashboard Completo em pílulas centralizadas no mobile (sem barra de rolagem horizontal e com destaque ativo)
 - [x] Melhorias pré-Teste Fechado: nova **Loja do App** (`StoreView.tsx` estilo Exegese com Free/VIP/Premium + periodicidade + cupom), **Dashboard Completo** mais compacto (`max-w-6xl`), deduplicação de parágrafos, imagem de fundo real mais visível, geração direta de **PDF** (`html2canvas` + `jspdf`) e eliminação do flash do logo antes do pôster
+
+## [2026-12-23] Painel do Gestor (Admin) e Perfil Completo (Nome, Foto e WhatsApp)
+
+- [x] Implementar Cloud Functions exclusivas do gestor (`getAdminDashboard` com filtros 7d/30d/90d/180d/365d/all e `adminUpdateUserPlan` para vouchers/cortesias)
+- [x] Registrar telemetria real de pesquisas (`search_logs`, `totalSearches`, `lastSearchQuery`, `lastActiveAt`) em `functions/src/gemini.ts` (inclusive em hits de cache)
+- [x] Reforçar `firestore.rules` bloqueando escrita direta pelo cliente em `totalSearches`, `paymentProvider` e `voucherNote`
+- [x] Criar `src/services/userProfile.ts` (máscara WhatsApp, redimensionamento de foto 256×256, sincronização com Google Auth) e `src/components/CompleteProfileModal.tsx`
+- [x] Criar Dashboard Admin responsivo Desktop/Mobile (`src/components/AdminDashboardModal.tsx`) com KPIs, ranking de obras, templates editáveis de WhatsApp, liberação de voucher e exportação CSV
+- [x] Integrar Painel do Gestor (exclusivo para `familiaaraujoft@gmail.com`) e Perfil Completo no `App.tsx`
+- [x] Atualizar `politica-de-privacidade.html` e `android-twa/PLAY_STORE_CHECKLIST.md` (Data Safety: Telefone/WhatsApp + Foto de perfil)
+- [x] Fazer `firebase deploy` (Hosting + Functions + Firestore Rules) para publicar o Painel do Gestor, Perfil Completo, `deleteAccount`, `verifyPlayPurchase` e telemetria de pesquisas em `https://decifra-premium.web.app`

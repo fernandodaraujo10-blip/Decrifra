@@ -59,10 +59,11 @@ Termos de Uso: https://decifra-premium.web.app/termos-de-uso.html
 - **Todos os dados são criptografados em trânsito?** Sim (HTTPS/TLS).
 - **Você oferece uma maneira de os usuários solicitarem a exclusão dos dados?** Sim → URL: `https://decifra-premium.web.app/excluir-conta.html` (e botão no app em *Configurações → Conta*).
 - **Tipos de dados coletados:**
-  1. **Informações pessoais → Nome e Endereço de e-mail:** Coletado (Opcional até o login) · Finalidade: Funcionalidade do app e Gerenciamento de conta.
+  1. **Informações pessoais → Nome, Endereço de e-mail e Número de telefone (WhatsApp):** Coletado · Finalidade: Funcionalidade do app, Gerenciamento de conta e Comunicação/Vouchers (com opt-in LGPD).
   2. **Informações pessoais → IDs de usuário:** Coletado · Finalidade: Funcionalidade do app e Gerenciamento de conta.
-  3. **Informações financeiras → Histórico de compras:** Coletado (apenas status do plano/token de assinatura; não coletamos cartão) · Finalidade: Funcionalidade do app e Gerenciamento de conta.
-  4. **Atividade no app → Interações no app / Histórico de pesquisas no app:** Coletado · Finalidade: Funcionalidade do app e Personalização (sincronização do histórico).
+  3. **Fotos e vídeos → Foto de perfil:** Coletado (avatar escolhido pelo usuário ou foto da conta Google) · Finalidade: Funcionalidade do app e Personalização de conta.
+  4. **Informações financeiras → Histórico de compras:** Coletado (apenas status do plano/token de assinatura; não coletamos cartão) · Finalidade: Funcionalidade do app e Gerenciamento de conta.
+  5. **Atividade no app → Interações no app / Histórico de pesquisas no app:** Coletado · Finalidade: Funcionalidade do app e Personalização (sincronização do histórico).
 
 ---
 

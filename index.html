@@ -25,11 +25,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#181511">
   <meta name="apple-mobile-web-app-title" content="Decifra Vinci">
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="/favicon.ico" sizes="any" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json?v=dv2" />
+  <link rel="icon" href="/favicon.ico?v=dv2" sizes="any" />
+  <link rel="shortcut icon" href="/favicon.ico?v=dv2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png?v=dv2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png?v=dv2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=dv2" />
+  <link rel="apple-touch-startup-image" href="/brand/splash-full.png?v=dv2" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,10 +52,8 @@
 
 <body style="background-color:#181511;color:#E5D6BA;">
   <div id="root">
-    <div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#181511;color:#E5D6BA;padding:24px;text-align:center;">
-      <img src="/brand/logo-circular-512.png" alt="Decifra Da Vinci" style="width:112px;height:112px;border-radius:9999px;margin-bottom:20px;" />
-      <div style="font-family:'Cinzel',Georgia,serif;font-size:24px;font-weight:700;letter-spacing:0.14em;color:#E5D6BA;">DECIFRA DA VINCI</div>
-      <div style="font-family:'Lora',Georgia,serif;font-style:italic;font-size:14px;color:#C1A477;margin-top:8px;">Toda obra esconde um segredo.</div>
+    <div style="position:fixed;inset:0;background:#181511 url('/brand/splash-full.png?v=dv2') center/cover no-repeat;display:flex;align-items:flex-end;justify-content:center;padding-bottom:48px;">
+      <div style="font-family:'Lora',Georgia,serif;font-style:italic;font-size:13px;letter-spacing:0.08em;color:#E5D6BA;background:rgba(24,21,17,0.72);padding:6px 16px;border-radius:9999px;border:1px solid rgba(193,164,119,0.35);">Carregando biblioteca...</div>
     </div>
   </div>
   <script>

@@ -18,3 +18,6 @@ export { verifyPlayPurchase } from "./verifyPlayPurchase";
 
 // Conta e LGPD / Play Store
 export { deleteAccount } from "./deleteAccount";
+
+// Painel do Gestor (Admin)
+export { getAdminDashboard, adminUpdateUserPlan } from "./adminDashboard";

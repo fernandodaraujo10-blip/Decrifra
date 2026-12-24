@@ -1,22 +1,14 @@
 import { createSign } from "node:crypto";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
-const PLAY_PACKAGE_NAME = "com.decifra.app";
+const PLAY_PACKAGE_NAME = "com.fertaisetech.decifradavinci";
 const VALID_SKUS = new Set([
   "decifra_mensal",
   "decifra_trimestral",
   "decifra_semestral",
   "decifra_anual",
 ]);
-
-/**
- * Secret opcional com o JSON da Service Account vinculada ao Google Play Console
- * (permissão: "Ver dados financeiros" / "Gerenciar pedidos e assinaturas").
- * Configure via: firebase functions:secrets:set PLAY_SERVICE_ACCOUNT_JSON
- */
-const playServiceAccountJson = defineSecret("PLAY_SERVICE_ACCOUNT_JSON");
 
 function base64Url(input: string | Buffer): string {
   return Buffer.from(input)
@@ -78,7 +70,6 @@ async function getGooglePlayAccessToken(serviceAccountRaw: string): Promise<stri
 export const verifyPlayPurchase = onCall(
   {
     region: "southamerica-east1",
-    secrets: [playServiceAccountJson],
   },
   async (request) => {
     if (!request.auth) {
@@ -94,7 +85,7 @@ export const verifyPlayPurchase = onCall(
       throw new HttpsError("invalid-argument", "Dados da compra Google Play inválidos.");
     }
 
-    const saRaw = playServiceAccountJson.value();
+    const saRaw = process.env.PLAY_SERVICE_ACCOUNT_JSON;
     if (!saRaw) {
       throw new HttpsError(
         "failed-precondition",

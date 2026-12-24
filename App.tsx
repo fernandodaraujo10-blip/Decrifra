@@ -55,7 +55,17 @@ import {
   loadUserProgressFromCloud,
   saveUserProgressToCloud,
 } from './src/services/userSync';
+import {
+  loadAndSyncUserProfile,
+  formatWhatsappInput,
+  type UserProfileData,
+} from './src/services/userProfile';
+import { isAdminEmail } from './src/services/adminService';
+import { CompleteProfileModal } from './src/components/CompleteProfileModal';
 const DecifraResultScreen = lazy(() => import('./src/components/DecifraResultScreen'));
+const AdminDashboardModal = lazy(() =>
+  import('./src/components/AdminDashboardModal').then((m) => ({ default: m.AdminDashboardModal }))
+);
 
 type AppTab = 'home' | 'movies_series' | 'books' | 'music' | 'store' | 'settings';
 type UserPlan = 'free' | 'pro' | 'premium';
@@ -782,12 +792,20 @@ const App: React.FC = () => {
         setUserId(user.uid);
         setUserEmail(user.email || user.displayName || 'Usuário conectado');
         try {
-          const [plan, cloudProgress] = await Promise.all([
+          const [plan, cloudProgress, profile] = await Promise.all([
             checkUserPlan().catch(() => 'free' as const),
             loadUserProgressFromCloud(user.uid).catch(() => null),
+            loadAndSyncUserProfile(user).catch(() => null),
           ]);
           setUserPlan(plan);
           localStorage.setItem('cine_exegese_plan', plan);
+          if (profile) {
+            setUserProfile(profile);
+            if (!profile.profileCompleted && !isAdminEmail(user.email)) {
+              setEditingProfile(false);
+              setShowCompleteProfileModal(true);
+            }
+          }
           if (cloudProgress) {
             if (cloudProgress.recentMovies?.length) setRecentMovies(cloudProgress.recentMovies);
             if (cloudProgress.recentSeries?.length) setRecentSeries(cloudProgress.recentSeries);
@@ -802,6 +820,9 @@ const App: React.FC = () => {
       } else {
         setIsLoggedIn(false);
         setUserEmail(null);
+        setUserProfile(null);
+        setShowCompleteProfileModal(false);
+        setShowAdminDashboard(false);
       }
     });
     return () => unsubscribe();
@@ -894,6 +915,10 @@ const App: React.FC = () => {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
+  const [showCompleteProfileModal, setShowCompleteProfileModal] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const musicSearchRequestId = useRef(0);
@@ -1574,8 +1599,8 @@ const App: React.FC = () => {
   const renderStore = () => (
     <StoreView
       selectedPlan={selectedPlan}
-      userPlan={userPlan}
-      purchaseState={purchaseState}
+      userPlan={userPlan === 'free' ? 'free' : 'premium'}
+      purchaseState={purchaseState === 'restored' ? 'success' : purchaseState}
       purchaseError={purchaseError}
       onSelectPlan={(planId) => {
         setSelectedPlan(planId);
@@ -1593,6 +1618,14 @@ const App: React.FC = () => {
       <section className="space-y-2">
         <h3 className="text-[1.7rem] serif text-[#2E241B] leading-none">Preferências</h3>
         <div className="rounded-3xl bg-white border border-[#DED7CB] px-4">
+          {isLoggedIn && isAdminEmail(userEmail) && (
+            <SettingsRow
+              icon={<Shield size={16} strokeWidth={1.8} className="text-[#642D2D]" />}
+              title="Painel do Gestor (Admin)"
+              subtitle="Usuários, pesquisas, vouchers e WhatsApp"
+              onClick={() => setShowAdminDashboard(true)}
+            />
+          )}
           <SettingsRow icon={<User size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Conta" subtitle="Gerencie seus dados e assinatura" onClick={() => setShowAccountModal(true)} />
           <SettingsRow icon={<Bell size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Notificações" subtitle="Receba alertas e novidades" right={<ToggleSwitch checked={notificationsEnabled} onChange={setNotificationsEnabled} />} />
           <SettingsRow icon={<Moon size={16} strokeWidth={1.5} className="text-[#8A7763]" />} title="Tema" subtitle="Escolha entre claro ou escuro" right={<ToggleSwitch checked={themeMode === 'dark'} onChange={(v) => setThemeMode(v ? 'dark' : 'light')} />} />
@@ -1695,6 +1728,26 @@ const App: React.FC = () => {
     });
   }, [isLoggedIn, userId, recentMovies, recentSeries, recentBooks, recentAuthors, recentTracks, recentArtists]);
 
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || import.meta.env.MODE === 'test') return false;
+    if (sessionStorage.getItem('dv_splash_seen') === '1') return false;
+    return true;
+  });
+  const [splashFading, setSplashFading] = useState(false);
+
+  useEffect(() => {
+    if (!showSplash) return;
+    const t1 = window.setTimeout(() => setSplashFading(true), 1000);
+    const t2 = window.setTimeout(() => {
+      setShowSplash(false);
+      try { sessionStorage.setItem('dv_splash_seen', '1'); } catch {}
+    }, 1450);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [showSplash]);
+
   const forceMobileView = useMemo(
     () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'mobile',
     []
@@ -1702,6 +1755,18 @@ const App: React.FC = () => {
 
   return (
     <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark bg-[#181511] text-[#E5D6BA]' : 'bg-[#EDE7DF] text-[#2B231C]'} flex flex-col dv-parchment-texture`}>
+      {showSplash && (
+        <div
+          className={`fixed inset-0 z-[5000] bg-[#181511] flex items-center justify-center transition-opacity duration-500 ${splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          aria-hidden="true"
+        >
+          <img
+            src="/brand/splash-full.png?v=dv2"
+            alt="Decifra Da Vinci"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
       {!forceMobileView && (
       <header className="hidden md:flex sticky top-0 z-[900] w-full border-b border-[#C1A477]/25 bg-[#211C16]/95 backdrop-blur-md">
         <div className="w-full max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
@@ -1807,9 +1872,49 @@ const App: React.FC = () => {
         <div className="fixed inset-0 z-[2000] bg-black/40 flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-2xl bg-white text-[#2A2119] p-5 space-y-3">
             <p className="text-2xl serif text-[#2A2119]">Conta</p>
+            {userProfile?.photoURL && (
+              <div className="flex items-center gap-3">
+                <img
+                  src={userProfile.photoURL}
+                  alt={userProfile.displayName || 'Avatar'}
+                  className="w-12 h-12 rounded-full object-cover border border-[#C1A477]"
+                />
+                <div className="text-sm">
+                  <p className="font-semibold text-[#2A2119]">{userProfile.displayName || 'Usuário'}</p>
+                  {userProfile.whatsapp && (
+                    <p className="text-xs text-[#6A5E52]">WhatsApp: {formatWhatsappInput(userProfile.whatsapp)}</p>
+                  )}
+                </div>
+              </div>
+            )}
             <p>Email: {userEmail || 'Visitante (não autenticado)'}</p>
             <p>Plano: {userPlan.toUpperCase()}</p>
             <p>Status da assinatura: {userPlan === 'free' ? 'Inativo' : 'Ativo'}</p>
+            {isLoggedIn && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => {
+                    setShowAccountModal(false);
+                    setEditingProfile(true);
+                    setShowCompleteProfileModal(true);
+                  }}
+                  className="flex-1 py-2 text-xs font-medium border border-[#C1A477] text-[#2A2119] rounded-lg hover:bg-[#F7F3EC]"
+                >
+                  Editar perfil / WhatsApp
+                </button>
+                {isAdminEmail(userEmail) && (
+                  <button
+                    onClick={() => {
+                      setShowAccountModal(false);
+                      setShowAdminDashboard(true);
+                    }}
+                    className="flex-1 py-2 text-xs font-semibold bg-[#642D2D] text-[#E5D6BA] rounded-lg hover:bg-[#7A3737]"
+                  >
+                    Painel do Gestor
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex gap-2">
               <button
                 onClick={() => {
@@ -1952,6 +2057,36 @@ const App: React.FC = () => {
             <button onClick={() => setShowAboutModal(false)} className="w-full py-2 border rounded-lg">Fechar</button>
           </div>
         </div>
+      )}
+
+      {showCompleteProfileModal && isLoggedIn && userId && userProfile && (
+        <CompleteProfileModal
+          uid={userId}
+          initialProfile={userProfile}
+          allowDismiss={editingProfile}
+          onComplete={(updated) => {
+            setUserProfile(updated);
+            setShowCompleteProfileModal(false);
+            setEditingProfile(false);
+            setToast('Perfil atualizado com sucesso!');
+          }}
+          onDismiss={() => {
+            setShowCompleteProfileModal(false);
+            setEditingProfile(false);
+          }}
+        />
+      )}
+
+      {showAdminDashboard && isLoggedIn && isAdminEmail(userEmail) && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-[2200] bg-black/75 flex items-center justify-center text-[#E5D6BA] text-sm">
+              Carregando Painel do Gestor...
+            </div>
+          }
+        >
+          <AdminDashboardModal onClose={() => setShowAdminDashboard(false)} />
+        </Suspense>
       )}
 
       {toast && <div className="fixed bottom-24 left-1/2 -translate-x-1/2 bg-[#2A2119] text-[#F6ECDD] px-4 py-2 rounded-full text-sm shadow-2xl z-[1500]">{toast}</div>}

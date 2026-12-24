@@ -1,4 +1,5 @@
 {
+  "id": "/?brand=da-vinci",
   "name": "Decifra Da Vinci",
   "short_name": "Decifra Vinci",
   "description": "Toda obra esconde um segredo. Investigação, interpretação e análise inteligente de filmes, séries, livros e músicas.",
@@ -10,11 +11,11 @@
   "categories": ["entertainment", "education"],
   "orientation": "portrait",
   "icons": [
-    { "src": "/brand/icon-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },
-    { "src": "/brand/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
-    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/brand/icon-48.png?v=dv2", "sizes": "48x48", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-180.png?v=dv2", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-192.png?v=dv2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icon-512.png?v=dv2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png?v=dv2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
     { "src": "/screenshot-mobile.png", "sizes": "1080x2337", "type": "image/png", "form_factor": "narrow", "label": "Home — Decifra Da Vinci" },

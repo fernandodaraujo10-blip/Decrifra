@@ -310,6 +310,27 @@ exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutS
         if (cachedSnap.exists) {
             const cachedData = cachedSnap.data();
             if (cachedData?.analysis) {
+                // Registra telemetria da pesquisa mesmo quando servida do cache
+                await Promise.allSettled([
+                    db.collection("search_logs").add({
+                        uid: uid || null,
+                        query: String(movieName),
+                        type: String(type),
+                        mode: String(mode),
+                        fromCache: true,
+                        createdAt: firestore_1.Timestamp.now(),
+                    }),
+                    ...(uid
+                        ? [
+                            db.doc(`users/${uid}`).set({
+                                totalSearches: firestore_1.FieldValue.increment(1),
+                                lastSearchQuery: String(movieName),
+                                lastSearchAt: firestore_1.Timestamp.now(),
+                                lastActiveAt: firestore_1.Timestamp.now(),
+                            }, { merge: true }),
+                        ]
+                        : []),
+                ]);
                 return cachedData.analysis;
             }
         }
@@ -351,7 +372,7 @@ exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutS
             throw lastError;
         }
         console.timeEnd("GeminiAnalysis");
-        // 3. Salvar no cache compartilhado e atualizar cota do usuário
+        // 3. Salvar no cache compartilhado, registrar log de pesquisa e atualizar cota do usuário
         await Promise.allSettled([
             db.doc(`analyses_cache/${cacheKey}`).set({
                 movieName: String(movieName),
@@ -360,6 +381,14 @@ exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutS
                 analysis: response,
                 updatedAt: firestore_1.Timestamp.now(),
             }),
+            db.collection("search_logs").add({
+                uid: uid || null,
+                query: String(movieName),
+                type: String(type),
+                mode: String(mode),
+                fromCache: false,
+                createdAt: firestore_1.Timestamp.now(),
+            }),
             ...(uid
                 ? [
                     db.runTransaction(async (tx) => {
@@ -367,7 +396,15 @@ exports.interpretMovie = (0, https_1.onCall)({ secrets: [geminiApiKey], timeoutS
                         const snap = await tx.get(ref);
                         const data = snap.data();
                         const nextCount = data?.usageDate === todayKey ? (data?.usageDaily ?? 0) + 1 : 1;
-                        tx.set(ref, { usageDate: todayKey, usageDaily: nextCount }, { merge: true });
+                        const nextTotal = (data?.totalSearches ?? 0) + 1;
+                        tx.set(ref, {
+                            usageDate: todayKey,
+                            usageDaily: nextCount,
+                            totalSearches: nextTotal,
+                            lastSearchQuery: String(movieName),
+                            lastSearchAt: firestore_1.Timestamp.now(),
+                            lastActiveAt: firestore_1.Timestamp.now(),
+                        }, { merge: true });
                     }),
                 ]
                 : []),

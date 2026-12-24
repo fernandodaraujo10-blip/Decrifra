@@ -1,12 +1,12 @@
-const CACHE_NAME = 'decifra-vinci-v4';
+const CACHE_NAME = 'decifra-vinci-v5';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/favicon.ico',
+  '/manifest.json?v=dv2',
+  '/favicon.ico?v=dv2',
   '/logo.png',
   '/brand/logo-circular-512.png',
-  '/brand/splash.png',
+  '/brand/splash-full.png?v=dv2',
 ];
 
 self.addEventListener('install', (e) => {

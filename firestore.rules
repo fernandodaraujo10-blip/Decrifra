@@ -9,7 +9,7 @@ service cloud.firestore {
         && request.auth.uid == userId
         && !request.resource.data.diff(resource == null ? {} : resource.data)
             .affectedKeys()
-            .hasAny(['plan', 'planActivatedAt', 'usageDate', 'usageDaily']);
+            .hasAny(['plan', 'planActivatedAt', 'usageDate', 'usageDaily', 'totalSearches', 'paymentProvider', 'voucherNote']);
 
       // Histórico e favoritos do próprio usuário
       match /history/{docId} {

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretMovie = void 0;
+exports.adminUpdateUserPlan = exports.getAdminDashboard = exports.deleteAccount = exports.verifyPlayPurchase = exports.verifyPlan = exports.webhookMercadoPago = exports.createCheckout = exports.omdbSearch = exports.tmdbSearch = exports.interpretMovie = void 0;
 const app_1 = require("firebase-admin/app");
 const v2_1 = require("firebase-functions/v2");
 // Define região padrão para todas as Cloud Functions
@@ -24,4 +24,8 @@ Object.defineProperty(exports, "verifyPlayPurchase", { enumerable: true, get: fu
 // Conta e LGPD / Play Store
 var deleteAccount_1 = require("./deleteAccount");
 Object.defineProperty(exports, "deleteAccount", { enumerable: true, get: function () { return deleteAccount_1.deleteAccount; } });
+// Painel do Gestor (Admin)
+var adminDashboard_1 = require("./adminDashboard");
+Object.defineProperty(exports, "getAdminDashboard", { enumerable: true, get: function () { return adminDashboard_1.getAdminDashboard; } });
+Object.defineProperty(exports, "adminUpdateUserPlan", { enumerable: true, get: function () { return adminDashboard_1.adminUpdateUserPlan; } });
 //# sourceMappingURL=index.js.map
