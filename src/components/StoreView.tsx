@@ -147,7 +147,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
     >
       {/* Container principal estilo Exegese (1 tela sem scroll no Mobile, elevado no Desktop) */}
       <div
-        className={`w-full flex flex-col justify-between h-full gap-1.5 ${
+        className={`w-full flex flex-col justify-start h-full gap-1.5 ${
           forceMobile
             ? ''
             : 'md:h-auto md:gap-4 md:rounded-[2rem] md:bg-[var(--dv-surface)] md:border md:border-[var(--dv-border)] md:p-6 lg:p-8 md:shadow-[0_18px_50px_rgba(0,0,0,0.28)]'
@@ -274,15 +274,22 @@ export const StoreView: React.FC<StoreViewProps> = ({
               </div>
 
               {!forceMobile && (
-                <p className="hidden md:block serif text-2xl font-bold text-[var(--dv-text)]">Grátis</p>
+                <div className="hidden md:block">
+                  <p className="serif text-2xl font-bold text-[var(--dv-text)] leading-none">Grátis</p>
+                  <p className="text-[11px] text-[var(--dv-text-muted)] mt-1.5 leading-snug">
+                    Ideal para conhecer o poder da interpretação cultural com IA.
+                  </p>
+                </div>
               )}
 
-              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2 text-[10.5px] md:text-[13px] text-[var(--dv-text)]/90`}>
+              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2.5 text-[10px] md:text-[13px] text-[var(--dv-text)]/90`}>
                 {[
-                  'Filmes e Séries IA',
-                  'Livros e Autores',
-                  'Músicas e Letras',
-                  'Resumo e Essência',
+                  'Filmes, Séries e Animes',
+                  'Livros e Autores Clássicos',
+                  'Músicas, Letras e Clipes',
+                  'Resumo, Essência e Notas',
+                  'Busca Inteligente Unificada',
+                  'Histórico recente salvo',
                 ].map((feat) => (
                   <li key={feat} className="flex items-center gap-1.5">
                     <Check size={12} className="text-[var(--dv-primary)] shrink-0" />
@@ -338,11 +345,16 @@ export const StoreView: React.FC<StoreViewProps> = ({
               </div>
 
               {!forceMobile && (
-                <div className="hidden md:flex items-baseline gap-1.5">
-                  <span className="serif text-2xl font-bold text-[var(--dv-text)] leading-none whitespace-nowrap">
-                    {activeCycle.vipPrice}
-                  </span>
-                  <span className="text-xs text-[var(--dv-text-muted)]">{activeCycle.vipSuffix}</span>
+                <div className="hidden md:block">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="serif text-2xl font-bold text-[var(--dv-text)] leading-none whitespace-nowrap">
+                      {activeCycle.vipPrice}
+                    </span>
+                    <span className="text-xs text-[var(--dv-text-muted)]">{activeCycle.vipSuffix}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--dv-text-muted)] mt-1.5 leading-snug">
+                    Para quem quer ir além da superfície e desvendar cada obra.
+                  </p>
                 </div>
               )}
 
@@ -366,18 +378,26 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 </button>
               </div>
 
-              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2 text-[10.5px] md:text-[13px] text-[var(--dv-text)]/90`}>
+              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2.5 text-[10px] md:text-[13px] text-[var(--dv-text)]/90`}>
                 <li className="flex items-center gap-1.5">
                   <Sparkles size={12} className="text-[var(--dv-primary)] shrink-0" />
-                  <span className="truncate">Análises ampliadas</span>
+                  <span className="truncate"><strong>15 análises</strong> profundas/dia</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <BookOpen size={12} className="text-[var(--dv-primary)] shrink-0" />
+                  <span className="truncate">Simbolismos e subtexto</span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Crown size={12} className="text-[var(--dv-primary)] shrink-0" />
                   <span className="truncate">Dashboard Editorial</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Check size={12} className="text-[var(--dv-primary)] shrink-0" />
-                  <span className="truncate">Notas sincronizadas</span>
+                  <span className="truncate">Arquétipos e conflitos</span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Shield size={12} className="text-[var(--dv-primary)] shrink-0" />
+                  <span className="truncate">Notas na nuvem</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Headphones size={12} className="text-[var(--dv-primary)] shrink-0" />
@@ -440,11 +460,16 @@ export const StoreView: React.FC<StoreViewProps> = ({
               </div>
 
               {!forceMobile && (
-                <div className="hidden md:flex items-baseline gap-1.5">
-                  <span className="serif text-2xl font-bold text-[var(--dv-text)] leading-none whitespace-nowrap">
-                    {activeCycle.premiumPrice}
-                  </span>
-                  <span className="text-xs text-[var(--dv-text-muted)]">{activeCycle.premiumSuffix}</span>
+                <div className="hidden md:block">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="serif text-2xl font-bold text-[var(--dv-text)] leading-none whitespace-nowrap">
+                      {activeCycle.premiumPrice}
+                    </span>
+                    <span className="text-xs text-[var(--dv-text-muted)]">{activeCycle.premiumSuffix}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--dv-text-muted)] mt-1.5 leading-snug">
+                    A biblioteca secreta completa, sem limites e com os 10 mestres.
+                  </p>
                 </div>
               )}
 
@@ -476,22 +501,30 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 )}
               </div>
 
-              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2 text-[10.5px] md:text-[13px] text-[var(--dv-text)]/90`}>
+              <ul className={`grid grid-cols-2 ${forceMobile ? '' : 'md:grid-cols-1'} gap-x-2 gap-y-1 md:gap-y-2.5 text-[10px] md:text-[13px] text-[var(--dv-text)]/90`}>
                 <li className="flex items-center gap-1.5">
                   <Zap size={12} className="text-[#D4A64A] shrink-0" />
-                  <span className="truncate"><strong>Ilimitado</strong> (Tudo)</span>
+                  <span className="truncate"><strong>100% Ilimitado</strong> (Tudo)</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Crown size={12} className="text-[#D4A64A] shrink-0" />
-                  <span className="truncate"><strong>10 Pensadores</strong></span>
+                  <span className="truncate"><strong>10 Pensadores</strong> em 1ª pessoa</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <FileDown size={12} className="text-[#D4A64A] shrink-0" />
-                  <span className="truncate">PDF Editorial</span>
+                  <span className="truncate">Exportação <strong>PDF Editorial</strong></span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Sparkles size={12} className="text-[#D4A64A] shrink-0" />
+                  <span className="truncate">Final Explicado & Spoilers</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <Shield size={12} className="text-[#D4A64A] shrink-0" />
-                  <span className="truncate">Android + Desktop</span>
+                  <span className="truncate">Android + Web + Desktop</span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <Headphones size={12} className="text-[#D4A64A] shrink-0" />
+                  <span className="truncate">Suporte VIP WhatsApp</span>
                 </li>
               </ul>
             </div>

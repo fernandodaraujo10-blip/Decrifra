@@ -1924,7 +1924,7 @@ const App: React.FC = () => {
     const progress = Math.min(100, Math.round(((recentMovies.length + recentSeries.length + recentBooks.length + recentTracks.length) / 12) * 100));
 
     return (
-      <div className={`flex flex-col ${forceMobileView ? 'justify-between h-[calc(100dvh-82px)] overflow-hidden gap-2' : 'justify-between h-[calc(100dvh-82px)] overflow-hidden gap-2 md:h-auto md:overflow-visible md:gap-5'}`}>
+      <div className={`flex flex-col ${forceMobileView ? 'justify-start h-[calc(100dvh-82px)] overflow-hidden gap-2.5' : 'justify-start h-[calc(100dvh-82px)] overflow-hidden gap-2.5 md:h-auto md:overflow-visible md:gap-5'}`}>
         {/* Topo: Hero Wide no Desktop / Compacto no Mobile */}
         <div className="shrink-0">
           <HomeHeroBanner
