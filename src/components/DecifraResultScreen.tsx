@@ -19,6 +19,7 @@ import { MovieAnalysis } from '../../types';
 import { fetchDynamicImage, getCachedImage, setCachedImage } from '../core/image-search';
 import { DecifraFullDashboard } from './DecifraFullDashboard';
 import { MediaExtrasPanel } from './MediaExtrasPanel';
+import { useBackLayer } from '../core/navigation-history';
 
 type SectionItem = {
   id: string;
@@ -96,6 +97,18 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
   const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
   const [selectedThinkerIndex, setSelectedThinkerIndex] = useState<number | null>(null);
   const [showFullDashboard, setShowFullDashboard] = useState<boolean>(false);
+
+  // Botão Voltar nativo do celular fecha apenas a camada atual (Dashboard → Pensador → Seção → Aba topo)
+  useBackLayer(topSectionId !== 'resumo' && !isSectionOpen, 'result-top-tab', () => setTopSectionId('resumo'));
+  useBackLayer(isSectionOpen, 'result-section', () => setIsSectionOpen(false));
+  useBackLayer(selectedThinkerIndex !== null, 'result-thinker', () => setSelectedThinkerIndex(null));
+  useBackLayer(showFullDashboard, 'result-dashboard', () => setShowFullDashboard(false));
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [isSectionOpen, selectedThinkerIndex]);
   
   const [dynamicImage, setDynamicImage] = useState<string | null>(
     artistImage && artistImage.startsWith('http') ? artistImage : null

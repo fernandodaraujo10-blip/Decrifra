@@ -39,6 +39,14 @@ import { AnalysisMode, ContentType, interpretMovie, interpretThinkers } from './
 import { MovieAnalysis } from './types';
 import { runUnifiedSearch } from './src/core/search-engine';
 import { UnifiedSearchResult } from './src/core/types';
+import { useBackLayer } from './src/core/navigation-history';
+import {
+  safeLocalGet,
+  safeLocalSet,
+  safeSessionGet,
+  safeSessionRemove,
+  safeSessionSet,
+} from './src/core/safe-storage';
 import { LoginModal } from './src/components/LoginModal';
 import { StoreView } from './src/components/StoreView';
 import {
@@ -78,13 +86,11 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   return lazy(async () => {
     try {
       const mod = await factory();
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('decifra_chunk_reloaded');
-      }
+      safeSessionRemove('decifra_chunk_reloaded');
       return mod;
     } catch (err) {
-      if (typeof window !== 'undefined' && !sessionStorage.getItem('decifra_chunk_reloaded')) {
-        sessionStorage.setItem('decifra_chunk_reloaded', '1');
+      if (typeof window !== 'undefined' && !safeSessionGet('decifra_chunk_reloaded')) {
+        safeSessionSet('decifra_chunk_reloaded', '1');
         window.location.reload();
       }
       throw err;
@@ -919,7 +925,7 @@ const App: React.FC = () => {
     }
 
     const cleanUrl = `${window.location.pathname}${window.location.hash}`;
-    window.history.replaceState({}, document.title, cleanUrl);
+    window.history.replaceState(window.history.state || {}, document.title, cleanUrl);
   }, [isLoggedIn]);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -996,6 +1002,106 @@ const App: React.FC = () => {
   const musicSearchRequestId = useRef(0);
   const moviesSearchRequestId = useRef(0);
   const booksSearchRequestId = useRef(0);
+  const musicAnalysisRequestId = useRef(0);
+  const moviesAnalysisRequestId = useRef(0);
+  const booksAnalysisRequestId = useRef(0);
+  const [isOffline, setIsOffline] = useState<boolean>(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Histórico real de abas visitadas + scroll automático ao topo em trocas de tela
+  const tabBackStackRef = useRef<AppTab[]>([]);
+  const prevTabRef = useRef<AppTab>('home');
+  const isPoppingTabRef = useRef(false);
+
+  useEffect(() => {
+    const prev = prevTabRef.current;
+    if (prev !== activeTab) {
+      if (isPoppingTabRef.current) {
+        isPoppingTabRef.current = false;
+      } else if (activeTab === 'home') {
+        tabBackStackRef.current = [];
+      } else {
+        const stack = tabBackStackRef.current;
+        if (stack[stack.length - 1] !== prev) {
+          stack.push(prev);
+          if (stack.length > 15) stack.shift();
+        }
+      }
+      prevTabRef.current = activeTab;
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [moviesResult, booksResult, musicResult]);
+
+  // Suporte completo ao botão Voltar nativo do celular (History API) — volta sempre um passo por vez
+  useBackLayer(activeTab !== 'home', `app-tab-${activeTab}`, () => {
+    const prevTab = tabBackStackRef.current.pop() || 'home';
+    isPoppingTabRef.current = true;
+    setActiveTab(prevTab);
+  });
+  useBackLayer(
+    Boolean((moviesShowResults || moviesShowHistory) && activeTab === 'movies_series' && !moviesResult),
+    'movies-search-list',
+    () => {
+      setMoviesShowResults(false);
+      setMoviesShowHistory(false);
+    }
+  );
+  useBackLayer(
+    Boolean((booksShowResults || booksShowHistory) && activeTab === 'books' && !booksResult),
+    'books-search-list',
+    () => {
+      setBooksShowResults(false);
+      setBooksShowHistory(false);
+    }
+  );
+  useBackLayer(
+    Boolean((showResults || showHistory) && activeTab === 'music' && !musicResult),
+    'music-search-list',
+    () => {
+      setShowResults(false);
+      setShowHistory(false);
+    }
+  );
+  useBackLayer(
+    Boolean(artistTracks.length > 0 && activeTab === 'music' && !musicResult),
+    'music-artist-tracks',
+    () => setArtistTracks([])
+  );
+  useBackLayer(Boolean(moviesResult && activeTab === 'movies_series'), 'movies-result', () => setMoviesResult(null));
+  useBackLayer(Boolean(booksResult && activeTab === 'books'), 'books-result', () => setBooksResult(null));
+  useBackLayer(Boolean(musicResult && activeTab === 'music'), 'music-result', () => setMusicResult(null));
+  useBackLayer(showLoginModal, 'modal-login', () => setShowLoginModal(false));
+  useBackLayer(showAccountModal, 'modal-account', () => {
+    setConfirmDeleteAccount(false);
+    setShowAccountModal(false);
+  });
+  useBackLayer(confirmDeleteAccount, 'modal-confirm-delete', () => setConfirmDeleteAccount(false));
+  useBackLayer(showPaywallModal, 'modal-paywall', () => setShowPaywallModal(false));
+  useBackLayer(showAboutModal, 'modal-about', () => setShowAboutModal(false));
+  useBackLayer(showPrivacyModal, 'modal-privacy', () => setShowPrivacyModal(false));
+  useBackLayer(showCompleteProfileModal, 'modal-profile', () => setShowCompleteProfileModal(false));
+  useBackLayer(showAdminDashboard, 'modal-admin', () => setShowAdminDashboard(false));
 
   // Novos estados para barra de progresso
   const [decipherProgress, setDecipherProgress] = useState(0);
@@ -1072,28 +1178,28 @@ const App: React.FC = () => {
   const selectedPlanData = PLANS.find((p) => p.planId === (selectedPlan ?? 'annual')) ?? PLANS[3];
 
   useEffect(() => {
-    const uid = localStorage.getItem('decifra_user_id') || `decifra-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem('decifra_user_id', uid);
+    const uid = safeLocalGet('decifra_user_id') || `decifra-${Math.random().toString(36).slice(2, 10)}`;
+    safeLocalSet('decifra_user_id', uid);
     setUserId(uid);
-    const savedPlan = localStorage.getItem('cine_exegese_plan') as UserPlan | null;
+    const savedPlan = safeLocalGet('cine_exegese_plan') as UserPlan | null;
     if (savedPlan) setUserPlan(savedPlan);
-    setIsLoggedIn(localStorage.getItem('decifra_logged_in') === 'true');
-    setNotificationsEnabled(localStorage.getItem('decifra_notifications_enabled') !== 'false');
-    setThemeMode((localStorage.getItem('decifra_theme_v2') as ThemeMode | null) || 'dark');
-    setLanguage(localStorage.getItem('decifra_language') || 'Português (Brasil)');
+    setIsLoggedIn(safeLocalGet('decifra_logged_in') === 'true');
+    setNotificationsEnabled(safeLocalGet('decifra_notifications_enabled') !== 'false');
+    setThemeMode((safeLocalGet('decifra_theme_v2') as ThemeMode | null) || 'dark');
+    setLanguage(safeLocalGet('decifra_language') || 'Português (Brasil)');
     try {
-      setRecentTracks(JSON.parse(localStorage.getItem('decifra_recent_track_queries') || '[]'));
-      setRecentArtists(JSON.parse(localStorage.getItem('decifra_recent_music_artist_queries') || '[]'));
-      setRecentMovies(JSON.parse(localStorage.getItem('decifra_recent_movie_queries') || '[]'));
-      setRecentSeries(JSON.parse(localStorage.getItem('decifra_recent_series_queries') || '[]'));
-      setRecentBooks(JSON.parse(localStorage.getItem('decifra_recent_book_queries') || '[]'));
-      setRecentAuthors(JSON.parse(localStorage.getItem('decifra_recent_author_queries') || '[]'));
+      setRecentTracks(JSON.parse(safeLocalGet('decifra_recent_track_queries') || '[]'));
+      setRecentArtists(JSON.parse(safeLocalGet('decifra_recent_music_artist_queries') || '[]'));
+      setRecentMovies(JSON.parse(safeLocalGet('decifra_recent_movie_queries') || '[]'));
+      setRecentSeries(JSON.parse(safeLocalGet('decifra_recent_series_queries') || '[]'));
+      setRecentBooks(JSON.parse(safeLocalGet('decifra_recent_book_queries') || '[]'));
+      setRecentAuthors(JSON.parse(safeLocalGet('decifra_recent_author_queries') || '[]'));
     } catch { }
   }, []);
 
-  useEffect(() => { localStorage.setItem('decifra_notifications_enabled', String(notificationsEnabled)); }, [notificationsEnabled]);
-  useEffect(() => { localStorage.setItem('decifra_theme_v2', themeMode); }, [themeMode]);
-  useEffect(() => { localStorage.setItem('decifra_language', language); }, [language]);
+  useEffect(() => { safeLocalSet('decifra_notifications_enabled', String(notificationsEnabled)); }, [notificationsEnabled]);
+  useEffect(() => { safeLocalSet('decifra_theme_v2', themeMode); }, [themeMode]);
+  useEffect(() => { safeLocalSet('decifra_language', language); }, [language]);
   useEffect(() => {
     if (!toast) return;
     const t = window.setTimeout(() => setToast(null), 2800);
@@ -1251,12 +1357,15 @@ const App: React.FC = () => {
     setMusicLoading(true);
     setMusicError(null);
     startProgressAnimation('music');
+    const reqId = ++musicAnalysisRequestId.current;
     try {
       const mode: AnalysisMode = musicMainFocus === 'emotion' ? 'reflexivo' : musicAnalysisType === "Interpretação geral" ? 'direto' : 'profundo';
       const result = await interpretMovie(cleaned, mode, 'musica', { ...payload, focusChip: payload.chipFocus });
+      if (reqId !== musicAnalysisRequestId.current) return;
       setMusicResult(result);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, 'musica', result.info?.synopsis).then((perspectives) => {
+          if (reqId !== musicAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
             setMusicResult((prev) => (prev ? { ...prev, perspectives } : prev));
           }
@@ -1267,10 +1376,10 @@ const App: React.FC = () => {
         : [cleaned, ...recentArtists.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
       if (musicSearchType === 'track') {
         setRecentTracks(hist);
-        localStorage.setItem('decifra_recent_track_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_track_queries', JSON.stringify(hist));
       } else {
         setRecentArtists(hist);
-        localStorage.setItem('decifra_recent_music_artist_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_music_artist_queries', JSON.stringify(hist));
       }
     } catch (e) {
       setMusicError(e instanceof Error ? e.message : 'Erro desconhecido');
@@ -1337,6 +1446,7 @@ const App: React.FC = () => {
     setMoviesLoading(true);
     setMoviesError(null);
     startProgressAnimation('movies');
+    const reqId = ++moviesAnalysisRequestId.current;
     try {
       const modeByStyle: Record<MoviesResponseStyle, AnalysisMode> = {
         resumido: 'direto',
@@ -1346,9 +1456,11 @@ const App: React.FC = () => {
       const mode: AnalysisMode = modeByStyle[moviesResponseStyle];
       const contentType: ContentType = moviesSearchType === 'movie' ? 'filme' : 'serie';
       const result = await interpretMovie(cleaned, mode, contentType, payload);
+      if (reqId !== moviesAnalysisRequestId.current) return;
       setMoviesResult(result);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, contentType, result.info?.synopsis).then((perspectives) => {
+          if (reqId !== moviesAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
             setMoviesResult((prev) => (prev ? { ...prev, perspectives } : prev));
           }
@@ -1359,10 +1471,10 @@ const App: React.FC = () => {
         : [cleaned, ...recentSeries.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
       if (moviesSearchType === 'movie') {
         setRecentMovies(hist);
-        localStorage.setItem('decifra_recent_movie_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_movie_queries', JSON.stringify(hist));
       } else {
         setRecentSeries(hist);
-        localStorage.setItem('decifra_recent_series_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_series_queries', JSON.stringify(hist));
       }
     } catch (e) {
       setMoviesError(e instanceof Error ? e.message : 'Erro desconhecido');
@@ -1389,12 +1501,15 @@ const App: React.FC = () => {
     setBooksLoading(true);
     setBooksError(null);
     startProgressAnimation('books');
+    const reqId = ++booksAnalysisRequestId.current;
     try {
       const mode: AnalysisMode = booksDepthMode === 'quick' ? 'direto' : booksAnalysisType === 'Contexto histórico e mensagem' ? 'reflexivo' : 'profundo';
       const result = await interpretMovie(cleaned, mode, 'livro', payload);
+      if (reqId !== booksAnalysisRequestId.current) return;
       setBooksResult(result);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, 'livro', result.info?.synopsis).then((perspectives) => {
+          if (reqId !== booksAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
             setBooksResult((prev) => (prev ? { ...prev, perspectives } : prev));
           }
@@ -1405,10 +1520,10 @@ const App: React.FC = () => {
         : [cleaned, ...recentAuthors.filter((x) => x.toLowerCase() !== cleaned.toLowerCase())].slice(0, 8);
       if (booksSearchType === 'book') {
         setRecentBooks(hist);
-        localStorage.setItem('decifra_recent_book_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_book_queries', JSON.stringify(hist));
       } else {
         setRecentAuthors(hist);
-        localStorage.setItem('decifra_recent_author_queries', JSON.stringify(hist));
+        safeLocalSet('decifra_recent_author_queries', JSON.stringify(hist));
       }
     } catch (e) {
       setBooksError(e instanceof Error ? e.message : 'Erro desconhecido');
@@ -2069,7 +2184,7 @@ const App: React.FC = () => {
 
   const [showSplash, setShowSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined' || import.meta.env.MODE === 'test') return false;
-    if (sessionStorage.getItem('dv_splash_seen') === '1') return false;
+    if (safeSessionGet('dv_splash_seen') === '1') return false;
     return true;
   });
   const [splashFading, setSplashFading] = useState(false);
@@ -2105,6 +2220,14 @@ const App: React.FC = () => {
 
   return (
     <div className={`min-h-dvh w-full ${themeMode === 'dark' ? 'theme-dark' : 'theme-light'} bg-[var(--dv-bg)] text-[var(--dv-text)] flex flex-col ${forceMobileView ? '' : 'md:flex-row'} dv-parchment-texture`}>
+      {isOffline && (
+        <div
+          role="status"
+          className="fixed top-0 inset-x-0 z-[4500] bg-[#642D2D] text-[#FAF7F1] text-center text-xs font-semibold py-1.5 px-3 shadow-md"
+        >
+          Sem conexão com a internet. Algumas funções exigem rede.
+        </div>
+      )}
       {showSplash && (
         <div
           className={`fixed inset-0 z-[5000] bg-[#181511] flex items-center justify-center transition-opacity duration-500 ${splashFading ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}

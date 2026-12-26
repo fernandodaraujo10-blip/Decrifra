@@ -1,9 +1,16 @@
+import { safeLocalGet, safeLocalSet } from './safe-storage';
+
 const DAILY_LIMIT = 3;
 const MONTHLY_LIMIT = 30;
 
 function getUsage() {
-    const data = localStorage.getItem("usage_free");
-    return data ? JSON.parse(data) : {
+    try {
+        const data = safeLocalGet("usage_free");
+        if (data) return JSON.parse(data);
+    } catch {
+        // Ignora JSON corrompido no storage
+    }
+    return {
         daily: 0,
         monthly: 0,
         lastDay: new Date().getDate(),
@@ -12,7 +19,7 @@ function getUsage() {
 }
 
 function saveUsage(usage: any) {
-    localStorage.setItem("usage_free", JSON.stringify(usage));
+    safeLocalSet("usage_free", JSON.stringify(usage));
 }
 
 export function canSearch(): boolean {

@@ -5,6 +5,7 @@ import { functions } from '../firebase';
 import { MovieAnalysis } from '../../types';
 import { fetchGalleryImages, GalleryImagesResult } from '../core/image-search';
 import {
+  createAtmosphericBackdropForPdf,
   loadImageForPdf,
   resolveThinkerPortraitPath,
   type PdfLoadedImage,
@@ -426,337 +427,1013 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
   );
 
   const [pdfFeedback, setPdfFeedback] = useState<string | null>(null);
+  const [pdfDownloadUrl, setPdfDownloadUrl] = useState<string | null>(null);
+  const [pdfFilename, setPdfFilename] = useState<string>('decifra-da-vinci.pdf');
+  const pdfUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const handleDownloadPdf = async () => {
     if (exportingPdf) return;
     setExportingPdf(true);
-    setPdfFeedback(null);
+    setPdfFeedback('Montando PDF...');
     try {
       const { jsPDF } = await import('jspdf');
       const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 16;
+      const margin = 14;
       const contentW = pageW - margin * 2;
-      let y = 18;
+      let y = 14;
 
+      // Higieniza texto preservando todos os acentos do Português (Latin-1)
       const safeText = (val?: string | null) =>
         String(val || '')
           .replace(/[\u2018\u2019]/g, "'")
           .replace(/[\u201C\u201D]/g, '"')
           .replace(/[\u2013\u2014]/g, '-')
           .replace(/\u2026/g, '...')
+          .replace(/\u2022/g, '·')
+          .replace(/\u2192/g, '->')
+          .replace(/\u00A0/g, ' ')
+          .replace(/[^\x20-\xFF]/g, '')
           .replace(/\s+/g, ' ')
           .trim();
 
+      const paintPageBackground = () => {
+        pdf.setFillColor(244, 239, 230);
+        pdf.rect(0, 0, pageW, pageH, 'F');
+      };
+
       const ensureSpace = (needed: number) => {
-        if (y + needed > pageH - 18) {
+        if (y + needed > pageH - 16) {
           pdf.addPage();
-          // Fundo pergaminho suave em cada nova página
-          pdf.setFillColor(244, 239, 230);
-          pdf.rect(0, 0, pageW, pageH, 'F');
-          y = 18;
+          paintPageBackground();
+          y = 15;
         }
       };
 
       const addSectionHeading = (eyebrow: string, heading: string) => {
-        ensureSpace(20);
-        y += 4;
-        pdf.setDrawColor(193, 164, 119);
-        pdf.setLineWidth(0.4);
+        ensureSpace(22);
+        y += 3.5;
+        pdf.setDrawColor(220, 208, 189);
+        pdf.setLineWidth(0.3);
         pdf.line(margin, y, pageW - margin, y);
-        y += 6;
+        y += 5.2;
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(8);
-        pdf.setTextColor(158, 101, 15);
+        pdf.setFontSize(7.5);
+        pdf.setTextColor(163, 32, 24);
         pdf.text(safeText(eyebrow).toUpperCase(), margin, y);
-        y += 5.5;
+        y += 5.2;
         pdf.setFont('times', 'bold');
-        pdf.setFontSize(15);
-        pdf.setTextColor(35, 27, 20);
+        pdf.setFontSize(15.5);
+        pdf.setTextColor(29, 24, 20);
         const hLines = pdf.splitTextToSize(safeText(heading), contentW);
         pdf.text(hLines, margin, y);
-        y += hLines.length * 6.2 + 2;
+        y += hLines.length * 6;
+        pdf.setFillColor(163, 32, 24);
+        pdf.rect(margin, y - 1, 13, 0.75, 'F');
+        y += 4.5;
       };
 
-      const addParagraph = (text: string, opts?: { bold?: boolean; italic?: boolean; size?: number; color?: [number, number, number] }) => {
+      const addParagraph = (
+        text: string,
+        opts?: {
+          bold?: boolean;
+          italic?: boolean;
+          size?: number;
+          color?: [number, number, number];
+          indent?: number;
+          after?: number;
+          x?: number;
+          maxW?: number;
+        }
+      ) => {
         const cleaned = safeText(text);
         if (!cleaned) return;
-        const size = opts?.size ?? 10.5;
+        const size = opts?.size ?? 9.5;
         const style = opts?.bold ? 'bold' : opts?.italic ? 'italic' : 'normal';
+        const indent = opts?.indent ?? 0;
+        const startX = (opts?.x ?? margin) + indent;
+        const width = (opts?.maxW ?? contentW) - indent;
         pdf.setFont('helvetica', style);
         pdf.setFontSize(size);
-        const [r, g, b] = opts?.color ?? [42, 33, 25];
+        const [r, g, b] = opts?.color ?? [44, 36, 29];
         pdf.setTextColor(r, g, b);
-        const lines = pdf.splitTextToSize(cleaned, contentW);
-        const lineH = size * 0.45;
+        const lines = pdf.splitTextToSize(cleaned, width);
+        const lineH = size * 0.43;
         for (const line of lines) {
           ensureSpace(lineH + 2);
-          pdf.text(line, margin, y);
+          pdf.text(line, startX, y);
           y += lineH;
         }
-        y += 2.5;
+        y += opts?.after ?? 2;
       };
 
-      // Carrega todas as imagens reais do Dashboard em paralelo (via CORS ou imageProxy)
-      const posterSource = gallery.poster || imageUrl;
-      const backdropSource =
-        gallery.backdrop && gallery.backdrop.startsWith('http') ? gallery.backdrop : '';
-      const storySource = gallery.stills?.[0] || '';
-      const curiositiesSource = gallery.stills?.[2] || gallery.stills?.[1] || '';
-      const thinkersList = (result.perspectives || []).slice(0, 10);
+      const measureCardBox = (
+        titleText: string,
+        bodyText: string,
+        boxW: number,
+        opts?: { badge?: string }
+      ) => {
+        const cleanedTitle = safeText(titleText);
+        const cleanedBody = safeText(bodyText);
+        const padX = 4;
+        const padY = 3.5;
+        const innerW = boxW - padX * 2;
 
-      const [logoImg, posterImg, backdropImg, storyImg, curiositiesImg, thinkerPortraits] =
-        await Promise.all([
-          loadImageForPdf('/brand/logo-circular-512.png', 256),
-          loadImageForPdf(posterSource, 700),
-          backdropSource && backdropSource !== posterSource
-            ? loadImageForPdf(backdropSource, 1000)
-            : Promise.resolve(null),
-          storySource && storySource !== posterSource && storySource !== backdropSource
-            ? loadImageForPdf(storySource, 900)
-            : Promise.resolve(null),
-          curiositiesSource && curiositiesSource !== storySource && curiositiesSource !== posterSource
-            ? loadImageForPdf(curiositiesSource, 900)
-            : Promise.resolve(null),
-          Promise.all(
-            thinkersList.map((p) =>
-              loadImageForPdf(resolveThinkerPortraitPath(p.name || p.source), 200)
-            )
-          ),
-        ]);
+        // Define fonte ANTES de medir para nunca vazar fora do card!
+        let titleLines: string[] = [];
+        if (cleanedTitle) {
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(10.8);
+          titleLines = pdf.splitTextToSize(cleanedTitle, innerW);
+        }
 
-      const drawFramedBannerImage = (img: PdfLoadedImage | null, caption?: string, maxH = 56) => {
-        if (!img) return;
+        let bodyLines: string[] = [];
+        if (cleanedBody) {
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(9.1);
+          bodyLines = pdf.splitTextToSize(cleanedBody, innerW);
+        }
+
+        const badgeH = opts?.badge ? 4.2 : 0;
+        const titleH = titleLines.length > 0 ? titleLines.length * 4.6 + 1 : 0;
+        const bodyH = bodyLines.length > 0 ? bodyLines.length * 4.1 : 0;
+        const totalH = padY * 2 + badgeH + titleH + bodyH + 1.5;
+        return { titleLines, bodyLines, totalH, padX, padY };
+      };
+
+      const drawCardAt = (
+        x: number,
+        startY: number,
+        boxW: number,
+        boxH: number,
+        titleText: string,
+        bodyText: string,
+        opts?: { badge?: string; highlight?: boolean; accentBorder?: boolean }
+      ) => {
+        const { titleLines, bodyLines, padX, padY } = measureCardBox(titleText, bodyText, boxW, opts);
+        if (opts?.highlight) {
+          pdf.setFillColor(246, 234, 230);
+          pdf.setDrawColor(163, 32, 24);
+        } else if (opts?.accentBorder) {
+          pdf.setFillColor(250, 247, 241);
+          pdf.setDrawColor(212, 180, 117);
+        } else {
+          pdf.setFillColor(250, 247, 241);
+          pdf.setDrawColor(223, 212, 196);
+        }
+        pdf.setLineWidth(opts?.highlight || opts?.accentBorder ? 0.48 : 0.32);
+        pdf.roundedRect(x, startY, boxW, boxH, 2.4, 2.4, 'FD');
+
+        let cy = startY + padY + 2.4;
+        if (opts?.badge) {
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(7.2);
+          pdf.setTextColor(163, 32, 24);
+          pdf.text(safeText(opts.badge).toUpperCase(), x + padX, cy);
+          cy += 4.2;
+        }
+        if (titleLines.length > 0) {
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(10.8);
+          pdf.setTextColor(29, 24, 20);
+          pdf.text(titleLines, x + padX, cy);
+          cy += titleLines.length * 4.6 + 1;
+        }
+        if (bodyLines.length > 0) {
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(9.1);
+          pdf.setTextColor(44, 36, 29);
+          pdf.text(bodyLines, x + padX, cy);
+        }
+      };
+
+      const drawCardBox = (
+        titleText: string,
+        bodyText: string,
+        opts?: { badge?: string; highlight?: boolean; accentBorder?: boolean }
+      ) => {
+        if (!safeText(titleText) && !safeText(bodyText)) return;
+        const { totalH } = measureCardBox(titleText, bodyText, contentW, opts);
+        if (totalH > pageH - 40) {
+          if (opts?.badge) addParagraph(opts.badge.toUpperCase(), { bold: true, size: 7.5, color: [163, 32, 24], after: 1 });
+          if (titleText) addParagraph(titleText, { bold: true, size: 10.5, color: [29, 24, 20], after: 1.5 });
+          if (bodyText) addParagraph(bodyText, { size: 9.2, after: 3 });
+          return;
+        }
+        ensureSpace(totalH + 3);
+        drawCardAt(margin, y, contentW, totalH, titleText, bodyText, opts);
+        y += totalH + 3;
+      };
+
+      const drawTwoColCards = (
+        cards: Array<{ title: string; body: string; badge?: string; accentBorder?: boolean }>
+      ) => {
+        const gap = 3.5;
+        const colW = (contentW - gap) / 2;
+        for (let i = 0; i < cards.length; i += 2) {
+          const left = cards[i];
+          const right = cards[i + 1];
+          const mLeft = measureCardBox(left.title, left.body, colW, left);
+          const mRight = right ? measureCardBox(right.title, right.body, colW, right) : null;
+          const rowH = Math.max(mLeft.totalH, mRight ? mRight.totalH : 0);
+
+          if (rowH > pageH - 42) {
+            drawCardBox(left.title, left.body, left);
+            if (right) drawCardBox(right.title, right.body, right);
+            continue;
+          }
+          ensureSpace(rowH + 3);
+          drawCardAt(margin, y, colW, rowH, left.title, left.body, left);
+          if (right) {
+            drawCardAt(margin + colW + gap, y, colW, rowH, right.title, right.body, right);
+          }
+          y += rowH + 3;
+        }
+      };
+
+      const drawMetricRow = (items: Array<{ value: string; label: string }>) => {
+        if (!items.length) return;
+        const cols = items.length;
+        const gap = 2.8;
+        const boxW = (contentW - gap * (cols - 1)) / cols;
+        // Calcula altura dinâmica caso algum valor (ex.: Conceito central) precise de 2 linhas
+        let boxH = 16;
+        items.forEach((item) => {
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(10.5);
+          const vLines = pdf.splitTextToSize(safeText(item.value), boxW - 4);
+          if (vLines.length > 1) boxH = Math.max(boxH, 19);
+        });
+
+        ensureSpace(boxH + 4);
+        items.forEach((item, idx) => {
+          const x = margin + idx * (boxW + gap);
+          pdf.setFillColor(250, 247, 241);
+          pdf.setDrawColor(223, 212, 196);
+          pdf.setLineWidth(0.32);
+          pdf.roundedRect(x, y, boxW, boxH, 2.2, 2.2, 'FD');
+
+          const valClean = safeText(item.value) || '-';
+          const isLongVal = valClean.length > 14;
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(isLongVal ? 9.2 : 12);
+          pdf.setTextColor(158, 101, 15);
+          const valLines = pdf.splitTextToSize(valClean, boxW - 4).slice(0, 2);
+          pdf.text(valLines, x + boxW / 2, y + (valLines.length > 1 ? 5.6 : 6.8), { align: 'center' });
+
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(7);
+          pdf.setTextColor(109, 94, 78);
+          const lblLines = pdf.splitTextToSize(safeText(item.label), boxW - 4).slice(0, 2);
+          pdf.text(lblLines, x + boxW / 2, y + (boxH > 16 ? 14 : 11.4), { align: 'center' });
+        });
+        y += boxH + 4;
+      };
+
+      const drawFramedImageAt = (
+        img: PdfLoadedImage | null,
+        x: number,
+        startY: number,
+        maxW: number,
+        maxH: number,
+        caption?: string
+      ): number => {
+        if (!img) return startY;
         const ratio = img.width / Math.max(1, img.height);
-        let drawW = contentW;
+        let drawW = maxW;
         let drawH = drawW / ratio;
         if (drawH > maxH) {
           drawH = maxH;
           drawW = drawH * ratio;
         }
-        const x = margin + (contentW - drawW) / 2;
-        ensureSpace(drawH + (caption ? 10 : 6));
+        const imgX = x + (maxW - drawW) / 2;
         try {
-          pdf.addImage(img.dataUrl, 'JPEG', x, y, drawW, drawH, undefined, 'FAST');
-          pdf.setDrawColor(193, 164, 119);
-          pdf.setLineWidth(0.45);
-          pdf.rect(x, y, drawW, drawH, 'S');
-          y += drawH + 3.5;
+          pdf.addImage(img.dataUrl, 'JPEG', imgX, startY, drawW, drawH, undefined, 'FAST');
+          pdf.setDrawColor(210, 194, 170);
+          pdf.setLineWidth(0.4);
+          pdf.rect(imgX, startY, drawW, drawH, 'S');
+          let endY = startY + drawH + 3;
           if (caption) {
-            pdf.setFont('helvetica', 'italic');
+            pdf.setFont('times', 'italic');
             pdf.setFontSize(8.2);
-            pdf.setTextColor(115, 98, 82);
-            pdf.text(safeText(caption), pageW / 2, y, { align: 'center' });
-            y += 4.5;
+            pdf.setTextColor(140, 98, 38);
+            const capLines = pdf.splitTextToSize(safeText(caption), maxW - 2).slice(0, 3);
+            pdf.text(capLines, x + maxW / 2, endY, { align: 'center' });
+            endY += capLines.length * 3.6 + 1.5;
           }
+          return endY;
         } catch {
-          // Ignora falha pontual de decodificação sem interromper o PDF
+          return startY;
         }
       };
 
-      // Página 1: Fundo pergaminho + Cabeçalho Da Vinci com Logo e Pôster real
-      pdf.setFillColor(244, 239, 230);
-      pdf.rect(0, 0, pageW, pageH, 'F');
+      // Carrega imagens reais em paralelo com limite global de 6.5s
+      const posterSource = gallery.poster || imageUrl;
+      const backdropSource =
+        gallery.backdrop && gallery.backdrop.startsWith('http') ? gallery.backdrop : posterSource;
+      const castSource = gallery.stills?.[0] || '';
+      const realLifeSource = gallery.stills?.[1] || '';
+      const curiositiesSource = gallery.stills?.[2] || gallery.stills?.[0] || '';
+      const thinkersList = (result.perspectives || []).slice(0, 10);
 
-      const hasPoster = Boolean(posterImg);
-      const headerH = hasPoster ? 52 : 38;
-      const posterBoxW = 30;
-      const posterBoxH = 44;
-      const textAreaW = hasPoster ? contentW - posterBoxW - 18 : contentW - 12;
+      const loadAllImages = Promise.all([
+        loadImageForPdf(posterSource, 700),
+        backdropSource && backdropSource !== posterSource
+          ? loadImageForPdf(backdropSource, 1000)
+          : Promise.resolve(null),
+        castSource && castSource !== posterSource
+          ? loadImageForPdf(castSource, 900)
+          : Promise.resolve(null),
+        realLifeSource && realLifeSource !== castSource && realLifeSource !== posterSource
+          ? loadImageForPdf(realLifeSource, 800)
+          : Promise.resolve(null),
+        curiositiesSource && curiositiesSource !== realLifeSource && curiositiesSource !== posterSource
+          ? loadImageForPdf(curiositiesSource, 900)
+          : Promise.resolve(null),
+        Promise.all(
+          thinkersList.map((p) =>
+            loadImageForPdf(resolveThinkerPortraitPath(p.name || p.source), 200)
+          )
+        ),
+      ]);
 
-      // Faixa superior escura renascentista
-      pdf.setFillColor(24, 21, 17);
-      pdf.roundedRect(margin, y - 4, contentW, headerH, 3, 3, 'F');
-      pdf.setDrawColor(193, 164, 119);
-      pdf.setLineWidth(0.5);
-      pdf.roundedRect(margin, y - 4, contentW, headerH, 3, 3, 'S');
+      const timeoutFallback = new Promise<
+        [
+          PdfLoadedImage | null,
+          PdfLoadedImage | null,
+          PdfLoadedImage | null,
+          PdfLoadedImage | null,
+          PdfLoadedImage | null,
+          Array<PdfLoadedImage | null>
+        ]
+      >((resolve) =>
+        setTimeout(() => resolve([null, null, null, null, null, thinkersList.map(() => null)]), 6500)
+      );
 
-      // Logo circular no topo esquerdo do cabeçalho
-      let headerTextX = margin + 6;
-      if (logoImg) {
+      const [posterImg, rawBackdropImg, castImg, realLifeImg, curiositiesImg, thinkerPortraits] =
+        await Promise.race([loadAllImages, timeoutFallback]);
+
+      const heroBackdropSoft = await createAtmosphericBackdropForPdf(rawBackdropImg || posterImg, 1000, 460);
+
+      // ================= PÁGINA 1: HERO ATMOSFÉRICO IDÊNTICO AO DASHBOARD =================
+      paintPageBackground();
+
+      const heroTopY = 0;
+      const heroBannerH = 82;
+      if (heroBackdropSoft) {
         try {
-          pdf.addImage(logoImg.dataUrl, 'JPEG', margin + 5, y, 10, 10, undefined, 'FAST');
-          headerTextX = margin + 18;
+          pdf.addImage(heroBackdropSoft.dataUrl, 'JPEG', 0, heroTopY, pageW, heroBannerH, undefined, 'FAST');
         } catch {
-          // segue sem logo
+          // segue com fundo pergaminho
         }
       }
 
+      // Coluna esquerda do Hero (metadados + título com última palavra em vermelho + subtítulo + sinopse)
+      const posterColW = posterImg ? 36 : 0;
+      const heroLeftW = posterImg ? contentW - posterColW - 8 : contentW;
+
+      let hy = 13;
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(193, 164, 119);
-      pdf.text('DECIFRA DA VINCI  |  DOSSIE EDITORIAL', headerTextX, y + 6);
+      pdf.setFontSize(7.4);
+      pdf.setTextColor(142, 106, 55);
+      const eyebrowLines = pdf.splitTextToSize(
+        safeText(`${genreDisplay} · ${yearDisplay} · ${creatorName}`).toUpperCase(),
+        heroLeftW
+      );
+      pdf.text(eyebrowLines.slice(0, 2), margin, hy);
+      hy += eyebrowLines.slice(0, 2).length * 3.8 + 4;
 
+      // Título estilo Dashboard: parte principal escura + última palavra em vermelho vinho #A32018
       pdf.setFont('times', 'bold');
-      pdf.setFontSize(19);
-      pdf.setTextColor(229, 214, 186);
-      const titleLines = pdf.splitTextToSize(safeText(title), textAreaW);
-      pdf.text(titleLines.slice(0, 2), margin + 6, y + 18);
+      pdf.setFontSize(22);
+      const mainPart = safeText(headline.main).toUpperCase();
+      const accentPart = safeText(headline.accent).toUpperCase();
+      const fullTitleWidth = pdf.getTextWidth(`${mainPart} ${accentPart}`.trim());
 
+      if (accentPart && fullTitleWidth <= heroLeftW) {
+        pdf.setTextColor(29, 24, 20);
+        pdf.text(mainPart, margin, hy);
+        const mainW = pdf.getTextWidth(`${mainPart} `);
+        pdf.setTextColor(163, 32, 24);
+        pdf.text(accentPart, margin + mainW, hy);
+        hy += 7.5;
+      } else {
+        pdf.setTextColor(29, 24, 20);
+        const tLines = pdf.splitTextToSize(safeText(title).toUpperCase(), heroLeftW).slice(0, 2);
+        pdf.text(tLines, margin, hy);
+        hy += tLines.length * 7.5;
+      }
+
+      if (clean(result.info?.originalTitle)) {
+        const thesisFirst = clean(result.exegesis?.centralThesis, title).split(/(?<=[.!?])\s+/)[0];
+        pdf.setFont('times', 'italic');
+        pdf.setFontSize(9.8);
+        pdf.setTextColor(75, 63, 51);
+        const subLines = pdf.splitTextToSize(
+          safeText(`${result.info.originalTitle} - "${thesisFirst}"`),
+          heroLeftW
+        ).slice(0, 3);
+        pdf.text(subLines, margin, hy);
+        hy += subLines.length * 4.4 + 2.5;
+      }
+
+      if (heroSynopsis) {
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(9);
+        pdf.setTextColor(44, 36, 29);
+        const synLines = pdf.splitTextToSize(safeText(heroSynopsis), heroLeftW).slice(0, 6);
+        pdf.text(synLines, margin, hy);
+        hy += synLines.length * 4.1 + 2;
+      }
+
+      // Pôster vertical à direita no Hero + legenda itálica dourada (igual ao Dashboard!)
+      let posterEndY = hy;
+      if (posterImg) {
+        const pRatio = posterImg.width / Math.max(1, posterImg.height);
+        let pW = posterColW;
+        let pH = pW / pRatio;
+        if (pH > 54) {
+          pH = 54;
+          pW = pH * pRatio;
+        }
+        const pX = pageW - margin - pW;
+        const pY = 12;
+        try {
+          pdf.addImage(posterImg.dataUrl, 'JPEG', pX, pY, pW, pH, undefined, 'FAST');
+          pdf.setDrawColor(160, 145, 125);
+          pdf.setLineWidth(0.45);
+          pdf.rect(pX, pY, pW, pH, 'S');
+          const cap = safeText(clean(result.dashboardMeta?.posterCaption, labels.posterCaption));
+          pdf.setFont('times', 'italic');
+          pdf.setFontSize(7.6);
+          pdf.setTextColor(140, 98, 38);
+          const capLines = pdf.splitTextToSize(cap, posterColW + 2).slice(0, 3);
+          pdf.text(capLines, pX + pW / 2, pY + pH + 3.8, { align: 'center' });
+          posterEndY = pY + pH + 3.8 + capLines.length * 3.3 + 2;
+        } catch {
+          // ignora erro de pôster
+        }
+      }
+
+      y = Math.max(hy, posterEndY, 72) + 2;
+
+      // Aviso de spoiler (igual ao Dashboard)
+      drawCardBox(labels.alertTitle, labels.alertBody, { highlight: true });
+
+      // 3 Cards de métricas do Hero
+      drawMetricRow(heroMetricCards);
+
+      // ================= SEÇÃO 1: VISÃO GERAL (2 COLUNAS: TEXTO + FICHA TÉCNICA) =================
+      addSectionHeading('FICHA DO CASO', 'Visão geral');
+
+      const gapCols = 5;
+      const leftColW = contentW * 0.56;
+      const rightColW = contentW - leftColW - gapCols;
+      const rightColX = margin + leftColW + gapCols;
+
+      // Estima altura da Ficha Técnica para mantê-la inteira sem quebrar entre páginas
+      const techRowHeights = techSheetRows.map((row) => {
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.2);
+        const vLines = pdf.splitTextToSize(safeText(row.value), rightColW - 28);
+        return Math.max(5.5, vLines.length * 3.8 + 1.8);
+      });
+      const techBoxH = techSheetRows.length > 0 ? 11 + techRowHeights.reduce((a, b) => a + b, 0) : 0;
+
+      // Estima altura dos parágrafos + citação na coluna esquerda
+      let leftEstH = 0;
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(9.2);
-      pdf.setTextColor(170, 153, 128);
-      const metaLines = pdf.splitTextToSize(
-        safeText(`${genreDisplay}  •  ${yearDisplay}  •  ${labels.creatorLabel}: ${creatorName}`),
-        textAreaW
-      );
-      pdf.text(metaLines.slice(0, 2), margin + 6, y + (hasPoster ? 34 : 28));
+      overviewParagraphs.forEach((p) => {
+        leftEstH += pdf.splitTextToSize(safeText(p), leftColW).length * 4.1 + 2.5;
+      });
+      if (featuredQuote) {
+        pdf.setFont('times', 'italic');
+        pdf.setFontSize(10.5);
+        leftEstH += pdf.splitTextToSize(`"${safeText(featuredQuote)}"`, leftColW).length * 4.6 + 6;
+      }
 
-      // Pôster oficial da obra à direita no cabeçalho
-      if (posterImg) {
-        try {
-          const pRatio = posterImg.width / Math.max(1, posterImg.height);
-          let pW = posterBoxW;
-          let pH = pW / pRatio;
-          if (pH > posterBoxH) {
-            pH = posterBoxH;
-            pW = pH * pRatio;
+      const sec1RowH = Math.max(techBoxH, leftEstH);
+      ensureSpace(Math.min(sec1RowH + 4, pageH - 36));
+      const sec1StartY = y;
+
+      // Coluna esquerda: parágrafos + citação dourada itálica
+      let ly = sec1StartY;
+      overviewParagraphs.forEach((para) => {
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(9.2);
+        pdf.setTextColor(44, 36, 29);
+        const lines = pdf.splitTextToSize(safeText(para), leftColW);
+        for (const line of lines) {
+          if (ly > pageH - 18) {
+            pdf.addPage();
+            paintPageBackground();
+            ly = 16;
           }
-          const pX = margin + contentW - pW - 5;
-          const pY = y - 4 + (headerH - pH) / 2;
-          pdf.addImage(posterImg.dataUrl, 'JPEG', pX, pY, pW, pH, undefined, 'FAST');
-          pdf.setDrawColor(193, 164, 119);
-          pdf.setLineWidth(0.5);
-          pdf.rect(pX, pY, pW, pH, 'S');
-        } catch {
-          // ignora erro de poster
+          pdf.text(line, margin, ly);
+          ly += 4.1;
         }
+        ly += 2.2;
+      });
+
+      if (featuredQuote) {
+        ly += 1;
+        pdf.setFont('times', 'italic');
+        pdf.setFontSize(10.8);
+        pdf.setTextColor(140, 98, 38);
+        const qLines = pdf.splitTextToSize(`"${safeText(featuredQuote)}"`, leftColW);
+        if (ly + qLines.length * 4.8 + 6 > pageH - 16) {
+          pdf.addPage();
+          paintPageBackground();
+          ly = 16;
+        }
+        pdf.text(qLines, margin, ly);
+        ly += qLines.length * 4.8 + 1;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.setTextColor(125, 107, 88);
+        pdf.text(safeText(`- ${featuredQuoteSource}`), margin, ly);
+        ly += 4;
       }
 
-      y += headerH + 4;
+      // Coluna direita: Card Ficha Técnica completo (se não mudou de página à esquerda, desenha lado a lado)
+      let ry = sec1StartY;
+      if (techSheetRows.length > 0 && sec1StartY + techBoxH <= pageH - 16) {
+        pdf.setFillColor(250, 247, 241);
+        pdf.setDrawColor(223, 212, 196);
+        pdf.setLineWidth(0.35);
+        pdf.roundedRect(rightColX, ry, rightColW, techBoxH, 2.5, 2.5, 'FD');
 
-      // Imagem panorâmica / backdrop da obra (igual ao Hero do app)
-      if (backdropImg) {
-        drawFramedBannerImage(backdropImg, `${title} — Cena de abertura`, 52);
+        pdf.setFont('times', 'bold');
+        pdf.setFontSize(11);
+        pdf.setTextColor(29, 24, 20);
+        pdf.text('Ficha técnica', rightColX + 4, ry + 6.2);
+
+        let ty = ry + 10.5;
+        techSheetRows.forEach((row, idx) => {
+          const rh = techRowHeights[idx];
+          if (idx > 0) {
+            pdf.setDrawColor(228, 217, 200);
+            pdf.setLineWidth(0.2);
+            pdf.line(rightColX + 3.5, ty - 3.3, rightColX + rightColW - 3.5, ty - 3.3);
+          }
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(8);
+          pdf.setTextColor(158, 101, 15);
+          pdf.text(safeText(row.label), rightColX + 4, ty);
+
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(8.2);
+          pdf.setTextColor(44, 36, 29);
+          const vLines = pdf.splitTextToSize(safeText(row.value), rightColW - 28);
+          pdf.text(vLines, rightColX + 27, ty);
+          ty += rh;
+        });
+        ry = sec1StartY + techBoxH + 2;
       }
 
-      // Métricas principais
-      const metricsLine = heroMetricCards.map((m) => `${m.label}: ${m.value}`).join('   |   ');
-      if (metricsLine) {
-        addParagraph(metricsLine, { bold: true, size: 9.5, color: [100, 45, 45] });
-      }
+      y = Math.max(ly, ry) + 2;
 
-      // 1. Visão Geral & Sinopse
-      addSectionHeading('VISAO GERAL', 'Sinopse e Essencia da Obra');
-      if (result.info?.synopsis) addParagraph(result.info.synopsis);
-      if (result.whyWatch) addParagraph(`Por que importa: ${result.whyWatch}`, { italic: true });
-      if (result.exegesis?.centralThesis) {
-        addParagraph(`Tese Central: ${result.exegesis.centralThesis}`, { bold: true, color: [100, 45, 45] });
-      }
+      // 4 cards de resumo da Visão Geral
+      drawMetricRow([
+        {
+          value: clean(result.dashboardMeta?.releaseDate || omdbData?.released || tmdbMeta?.releaseDate, yearDisplay),
+          label: 'Lançamento',
+        },
+        { value: clean(result.info?.duration, '-'), label: labels.durationLabel },
+        {
+          value: clean(result.dashboardMeta?.ageRating || omdbData?.rated, `${overallAvg}/10`),
+          label: result.dashboardMeta?.ageRating || omdbData?.rated ? 'Classificação indicativa' : 'Média Decifra',
+        },
+        {
+          value: clean(result.dashboardMeta?.centralConcept, `${(result.perspectives || []).length || 10} visões`),
+          label: result.dashboardMeta?.centralConcept ? 'Conceito central' : 'Pensadores analisando',
+        },
+      ]);
 
-      // 2. Avaliações / Notas
+      // ================= SEÇÃO 2: OS NÚMEROS (BARRAS COLORIDAS + DADOS) =================
+      addSectionHeading('PAINEL DE DADOS', labels.numbersTitle);
       if (ratings.length > 0) {
-        addSectionHeading('AVALIACAO', labels.numbersTitle);
-        ratings.forEach((r) => {
-          addParagraph(`• ${r.criterion} (${formatScore(r.score)}/10): ${r.explanation || ''}`, { size: 10 });
+        ratings.forEach((item, idx) => {
+          ensureSpace(14);
+          const pct = Math.max(0.12, Math.min(1, (Number(item.score) || 0) / maxRatingScore));
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(9.1);
+          pdf.setTextColor(44, 36, 29);
+          pdf.text(safeText(`${item.criterion} - ${formatScore(item.score)}/10`), margin, y);
+          y += 2.2;
+
+          pdf.setFillColor(229, 218, 199);
+          pdf.roundedRect(margin, y, contentW, 3.2, 1.5, 1.5, 'F');
+          if (idx === 0) pdf.setFillColor(163, 32, 24);
+          else if (idx === 1) pdf.setFillColor(196, 143, 54);
+          else pdf.setFillColor(140, 106, 62);
+          pdf.roundedRect(margin, y, contentW * pct, 3.2, 1.5, 1.5, 'F');
+          y += 6;
+
+          if (clean(item.explanation)) {
+            addParagraph(item.explanation, { size: 8.5, color: [109, 94, 78], after: 2.2 });
+          }
         });
       }
 
-      // 3. História / Atos
+      const financialParts: string[] = [];
+      if (clean(result.dashboardMeta?.budget)) financialParts.push(`Orçamento: ${result.dashboardMeta?.budget}`);
+      if (clean(result.dashboardMeta?.boxOffice || omdbData?.boxOffice)) {
+        financialParts.push(`Bilheteria: ${clean(result.dashboardMeta?.boxOffice, omdbData?.boxOffice || '')}`);
+      }
+      if (clean(omdbData?.awards)) financialParts.push(`Reconhecimento: ${omdbData?.awards}`);
+      if (financialParts.length > 0) {
+        drawCardBox('Dados de produção e reconhecimento', financialParts.join('  |  '));
+      }
+
+      if ((result.exegesis?.nuances || []).length > 0) {
+        result.exegesis.nuances.forEach((nuance) => {
+          addParagraph(`· ${nuance}`, { size: 9.2, indent: 2 });
+        });
+      }
+
+      if (clean(result.exegesis?.centralThesis)) {
+        drawCardBox(`Tese Central (${overallAvg}/10)`, result.exegesis.centralThesis, { accentBorder: true });
+      }
+
+      // ================= SEÇÃO 3: HISTÓRIA ATO A ATO =================
       if (storyActs.length > 0) {
         addSectionHeading(labels.storyEyebrow, labels.storyTitle);
-        if (storyImg) {
-          drawFramedBannerImage(storyImg, `${title} — Registro visual da narrativa`, 50);
-        }
         storyActs.forEach((act) => {
-          addParagraph(`${act.badge} — ${act.title}`, { bold: true, size: 10.5, color: [100, 45, 45] });
-          addParagraph(act.body, { size: 10 });
+          drawCardBox(act.title, act.body, { badge: act.badge, highlight: act.isReveal });
         });
+        if (finalSummaryText) {
+          drawCardBox('O final explicado em uma frase', finalSummaryText, { accentBorder: true });
+        }
       }
 
-      // 4. Personagens & Conflitos
+      // ================= SEÇÃO 4: PERSONAGENS & CONFLITOS (2 COLUNAS IGUAL AO DASHBOARD) =================
       if ((result.characters?.length || 0) > 0 || (result.characterConflicts?.length || 0) > 0) {
         addSectionHeading(labels.castEyebrow, labels.castTitle);
-        (result.characters || []).slice(0, 6).forEach((ch) => {
-          addParagraph(`• ${ch.name} (${ch.dramaticFunction}): ${ch.description || ''}`, { size: 10 });
-        });
-        (result.characterConflicts || []).slice(0, 4).forEach((cf) => {
-          addParagraph(
-            `• ${cf.name}: ${cf.centralDesire || ''} | Conflito: ${cf.internalContradiction || cf.hiddenFear || ''}`,
-            { size: 10 }
-          );
-        });
-      }
 
-      // 5. Simbolismos & Curiosidades
-      if (curiositiesList.length > 0) {
-        addSectionHeading('CAMADAS OCULTAS', 'Simbolismos e Curiosidades');
-        if (curiositiesImg) {
-          drawFramedBannerImage(curiositiesImg, `${title} — Bastidores e detalhes visuais`, 48);
+        const cGap = 6;
+        const cColW = (contentW - cGap) / 2;
+        const cRightX = margin + cColW + cGap;
+
+        // Cabeçalhos das duas colunas
+        ensureSpace(24);
+        const castTopY = y;
+        let leftY = castTopY;
+        let rightY = castTopY;
+
+        if ((result.characters?.length || 0) > 0) {
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(11);
+          pdf.setTextColor(29, 24, 20);
+          pdf.text(safeText(labels.castLeftTitle), margin, leftY);
+          leftY += 5.5;
+
+          (result.characters || []).forEach((ch) => {
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8.8);
+            const nameLines = pdf.splitTextToSize(safeText(ch.name), cColW);
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(8.6);
+            const descLines = pdf.splitTextToSize(
+              safeText(`${ch.dramaticFunction} - ${ch.description || ''}`),
+              cColW
+            );
+            const itemH = nameLines.length * 3.9 + descLines.length * 3.9 + 3;
+            if (leftY + itemH > pageH - 16) {
+              pdf.addPage();
+              paintPageBackground();
+              leftY = 16;
+            }
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8.8);
+            pdf.setTextColor(158, 101, 15);
+            pdf.text(nameLines, margin, leftY);
+            leftY += nameLines.length * 3.9;
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(8.6);
+            pdf.setTextColor(44, 36, 29);
+            pdf.text(descLines, margin, leftY);
+            leftY += descLines.length * 3.9 + 2.8;
+          });
         }
-        curiositiesList.forEach((item, idx) => {
-          addParagraph(`${idx + 1}. ${item}`, { size: 10 });
-        });
+
+        // Se a coluna esquerda não estourou de página, coloca Dilemas + Foto à direita lado a lado
+        const leftPage = pdf.getNumberOfPages();
+        if (leftY <= pageH - 20 && leftY >= castTopY) {
+          if ((result.characterConflicts?.length || 0) > 0) {
+            pdf.setFont('times', 'bold');
+            pdf.setFontSize(11);
+            pdf.setTextColor(29, 24, 20);
+            pdf.text(safeText(labels.castRightTitle), cRightX, rightY);
+            rightY += 5.5;
+
+            (result.characterConflicts || []).forEach((cf) => {
+              const parts = [
+                cf.centralDesire ? `Desejo: ${cf.centralDesire}` : '',
+                cf.hiddenFear ? `Medo: ${cf.hiddenFear}` : '',
+                cf.symbolicRole ? `${cf.symbolicRole}` : '',
+              ].filter(Boolean);
+              pdf.setFont('helvetica', 'bold');
+              pdf.setFontSize(8.8);
+              const nameLines = pdf.splitTextToSize(safeText(cf.name), cColW);
+              pdf.setFont('helvetica', 'normal');
+              pdf.setFontSize(8.5);
+              const bodyLines = pdf.splitTextToSize(safeText(parts.join(' · ')), cColW);
+              const itemH = nameLines.length * 3.9 + bodyLines.length * 3.8 + 3;
+              if (rightY + itemH <= pageH - 16) {
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(8.8);
+                pdf.setTextColor(158, 101, 15);
+                pdf.text(nameLines, cRightX, rightY);
+                rightY += nameLines.length * 3.9;
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(44, 36, 29);
+                pdf.text(bodyLines, cRightX, rightY);
+                rightY += bodyLines.length * 3.8 + 2.8;
+              }
+            });
+          }
+
+          if (castImg && rightY + 46 <= pageH - 16) {
+            rightY = drawFramedImageAt(
+              castImg,
+              cRightX,
+              rightY + 1,
+              cColW,
+              42,
+              clean(result.spoilers?.postEndingSymbols, labels.posterCaption)
+            );
+          } else if (castImg) {
+            y = Math.max(leftY, rightY) + 3;
+            ensureSpace(50);
+            y = drawFramedImageAt(
+              castImg,
+              margin,
+              y,
+              contentW,
+              44,
+              clean(result.spoilers?.postEndingSymbols, labels.posterCaption)
+            );
+            rightY = y;
+          }
+          y = Math.max(leftY, rightY) + 2;
+        } else {
+          // Fluxo contínuo seguro quando a lista de personagens ocupou mais de 1 página
+          pdf.setPage(leftPage);
+          y = leftY + 2;
+          if ((result.characterConflicts?.length || 0) > 0) {
+            addParagraph(labels.castRightTitle, { bold: true, size: 10.5, color: [158, 101, 15], after: 1.5 });
+            (result.characterConflicts || []).forEach((cf) => {
+              const parts = [
+                cf.centralDesire ? `Desejo: ${cf.centralDesire}` : '',
+                cf.hiddenFear ? `Medo: ${cf.hiddenFear}` : '',
+                cf.symbolicRole ? `Papel simbólico: ${cf.symbolicRole}` : '',
+              ].filter(Boolean);
+              addParagraph(`· ${cf.name} - ${parts.join(' | ')}`, { size: 9.2, indent: 2 });
+            });
+          }
+          if (castImg) {
+            ensureSpace(50);
+            y = drawFramedImageAt(
+              castImg,
+              margin,
+              y,
+              contentW,
+              44,
+              clean(result.spoilers?.postEndingSymbols, labels.posterCaption)
+            );
+          }
+        }
       }
 
-      // 6. Grandes Pensadores (com retratos reais)
+      // ================= SEÇÃO 5: O ENIGMA NA VIDA REAL (2 COLUNAS + NUMEROLOGIA) =================
+      addSectionHeading('FORA DA TELA', clean(result.realLifeStory?.title, 'O enigma na vida real'));
+      const originText = clean(result.realLifeStory?.description, result.alternativeReadings?.philosophical);
+      const mindText = clean(result.alternativeReadings?.psychological, result.exegesis?.centralThesis);
+      const enigmaTopCards: Array<{ title: string; body: string }> = [];
+      if (originText) enigmaTopCards.push({ title: 'Origem e contexto real', body: originText });
+      if (mindText) enigmaTopCards.push({ title: 'A explicação da mente', body: mindText });
+      if (enigmaTopCards.length > 0) drawTwoColCards(enigmaTopCards);
+
+      if (clean(result.realLifeStory?.connection)) {
+        if (realLifeImg) {
+          const textW = contentW * 0.62;
+          const imgW = contentW - textW - 4;
+          const mConn = measureCardBox('Por que conecta tanto?', result.realLifeStory!.connection!, textW);
+          const boxH = Math.max(mConn.totalH, 36);
+          ensureSpace(boxH + 4);
+          pdf.setFillColor(250, 247, 241);
+          pdf.setDrawColor(223, 212, 196);
+          pdf.setLineWidth(0.32);
+          pdf.roundedRect(margin, y, contentW, boxH, 2.4, 2.4, 'FD');
+
+          pdf.setFont('times', 'bold');
+          pdf.setFontSize(10.8);
+          pdf.setTextColor(29, 24, 20);
+          pdf.text('Por que conecta tanto?', margin + 4, y + 6);
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(9.1);
+          pdf.setTextColor(44, 36, 29);
+          pdf.text(mConn.bodyLines, margin + 4, y + 11.2);
+
+          drawFramedImageAt(realLifeImg, margin + textW + 2, y + 3, imgW - 4, boxH - 6);
+          y += boxH + 3.5;
+        } else {
+          drawCardBox('Por que conecta tanto?', result.realLifeStory!.connection!);
+        }
+      }
+
+      addParagraph(`Decifrando o padrão do título: "${title}" (A=1 ... Z=26)`, {
+        bold: true,
+        size: 9.5,
+        color: [29, 24, 20],
+        after: 2,
+      });
+      drawMetricRow([
+        { value: String(titleNumerology.sum), label: 'Soma das letras' },
+        { value: String(titleNumerology.count), label: 'Nº de letras' },
+        { value: String(titleNumerology.reduced), label: 'Redução simbólica' },
+      ]);
+
+      if (clean(result.alternativeReadings?.spiritual)) {
+        drawCardBox('Leitura espiritual e simbólica', result.alternativeReadings!.spiritual!, { accentBorder: true });
+      }
+
+      // ================= SEÇÃO 6: CURIOSIDADES (2 COLUNAS) & REFLEXÃO (GRADE 2x2) =================
+      if (curiositiesList.length > 0) {
+        addSectionHeading('BASTIDORES & SÍMBOLOS', 'Curiosidades');
+        if (curiositiesImg) {
+          const cTextW = contentW * 0.58;
+          const cImgW = contentW - cTextW - 5;
+          ensureSpace(56);
+          const curStartY = y;
+          let curY = curStartY;
+          curiositiesList.forEach((item, idx) => {
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(9.1);
+            pdf.setTextColor(44, 36, 29);
+            const lines = pdf.splitTextToSize(safeText(`${idx + 1}. ${item}`), cTextW);
+            for (const line of lines) {
+              if (curY > pageH - 16) {
+                pdf.addPage();
+                paintPageBackground();
+                curY = 16;
+              }
+              pdf.text(line, margin, curY);
+              curY += 4.1;
+            }
+            curY += 2;
+          });
+          const imgEndY =
+            curY >= curStartY
+              ? drawFramedImageAt(
+                  curiositiesImg,
+                  margin + cTextW + 5,
+                  curStartY - 2,
+                  cImgW,
+                  52,
+                  clean(result.symbols?.[0]?.reflection, labels.posterCaption)
+                )
+              : curY;
+          y = Math.max(curY, imgEndY) + 2;
+        } else {
+          curiositiesList.forEach((item, idx) => {
+            addParagraph(`${idx + 1}. ${item}`, { size: 9.4, indent: 1 });
+          });
+        }
+      }
+
+      if (reflectionCards.length > 0) {
+        addSectionHeading('PARA PENSAR', 'Reflexão: o que a obra pergunta');
+        drawTwoColCards(reflectionCards);
+      }
+
+      // ================= SEÇÃO 7: GRANDES PENSADORES (PAGINAÇÃO SEM PÁGINAS EM BRANCO!) =================
       if (thinkersList.length > 0) {
-        addSectionHeading('VISOES EXEGETICAS', 'A Obra pelos Grandes Pensadores');
+        addSectionHeading('VISÕES EXEGÉTICAS', 'A Obra pelos Grandes Pensadores');
         thinkersList.forEach((p, idx) => {
-          const thinkerName = p.name || p.source || 'Pensador';
-          const thinkerBody = p.interpretation || p.commentary || p.impactPhrase || p.quote || p.intro || '';
+          const thinkerName = safeText(p.name || p.source || 'Pensador');
+          const thinkerBody = safeText(
+            p.interpretation || p.commentary || p.impactPhrase || p.quote || p.intro || ''
+          );
           const portrait = thinkerPortraits[idx];
 
           if (portrait) {
-            const imgSize = 12;
+            const imgSize = 13;
             const textX = margin + imgSize + 3.5;
             const textW = contentW - imgSize - 3.5;
-            pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(10);
-            pdf.setTextColor(100, 45, 45);
-            const bodyLines = pdf.splitTextToSize(safeText(thinkerBody), textW);
-            const blockH = Math.max(imgSize + 2, 5 + bodyLines.length * 4.4);
-            ensureSpace(blockH + 3);
+            ensureSpace(imgSize + 6);
+
+            const blockTopY = y;
+            let wrappedPage = false;
 
             try {
-              pdf.addImage(portrait.dataUrl, 'JPEG', margin, y - 3, imgSize, imgSize, undefined, 'FAST');
+              pdf.addImage(portrait.dataUrl, 'JPEG', margin, blockTopY - 3, imgSize, imgSize, undefined, 'FAST');
               pdf.setDrawColor(193, 164, 119);
               pdf.setLineWidth(0.35);
-              pdf.rect(margin, y - 3, imgSize, imgSize, 'S');
+              pdf.rect(margin, blockTopY - 3, imgSize, imgSize, 'S');
             } catch {
               // segue sem retrato
             }
 
-            pdf.text(safeText(thinkerName), textX, y + 1);
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(9.8);
+            pdf.setTextColor(100, 45, 45);
+            pdf.text(thinkerName, textX, blockTopY + 0.8);
+
             pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(9.5);
-            pdf.setTextColor(42, 33, 25);
-            pdf.text(bodyLines, textX, y + 5.5);
-            y += blockH + 2;
+            pdf.setFontSize(9.1);
+            pdf.setTextColor(44, 36, 29);
+            const bodyLines = pdf.splitTextToSize(thinkerBody, textW);
+            let lineY = blockTopY + 5;
+            for (const line of bodyLines) {
+              if (lineY > pageH - 16) {
+                pdf.addPage();
+                paintPageBackground();
+                lineY = 16;
+                wrappedPage = true;
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(9.1);
+                pdf.setTextColor(44, 36, 29);
+              }
+              pdf.text(line, wrappedPage ? margin : textX, lineY);
+              lineY += 4.1;
+            }
+            // Só compara com blockTopY se permaneceu na mesma página!
+            y = wrappedPage ? lineY + 3 : Math.max(blockTopY + imgSize + 2, lineY + 2.5);
           } else {
-            addParagraph(`${thinkerName}: ${thinkerBody}`, { size: 10 });
+            addParagraph(thinkerName, { bold: true, size: 9.8, color: [100, 45, 45], after: 1 });
+            addParagraph(thinkerBody, { size: 9.1, after: 2.5 });
           }
         });
       }
 
-      // 7. Reflexão & Síntese
-      if (reflectionCards.length > 0) {
-        addSectionHeading('REFLEXAO', 'Sintese e Licoes');
-        reflectionCards.forEach((card) => {
-          addParagraph(`${card.title}`, { bold: true, size: 10.5 });
-          addParagraph(card.body, { size: 10 });
+      // ================= SEÇÃO 8: PERGUNTAS, MINHAS NOTAS & CRÉDITOS =================
+      addSectionHeading('SEU CADERNO', 'Perguntas para sua nota');
+      if ((result.lessons?.reflectionQuestions || []).length > 0) {
+        result.lessons.reflectionQuestions.forEach((q, idx) => {
+          addParagraph(`${idx + 1}. ${q}`, { size: 9.3, indent: 1 });
         });
       }
 
-      // 8. Minhas Notas Pessoais (se houver)
-      if (personalNote.trim() || personalScore.trim()) {
-        addSectionHeading('CADERNO PESSOAL', 'Minhas Anotacoes');
-        if (personalScore.trim()) addParagraph(`Minha Nota: ${personalScore}/10`, { bold: true });
-        if (personalNote.trim()) addParagraph(personalNote);
+      const themeTags = result.dashboardMeta?.themeTags?.length
+        ? result.dashboardMeta.themeTags
+        : ['Reflexão', 'Simbolismo', 'Conflito', 'Final explicado', 'Cena marcante'];
+      addParagraph(`Temas sugeridos: ${themeTags.join(' · ')}`, {
+        italic: true,
+        size: 8.5,
+        color: [125, 107, 88],
+      });
+
+      if (personalScore.trim() || personalNote.trim()) {
+        drawCardBox(
+          `Minhas anotações${personalScore.trim() ? ` (Nota pessoal: ${personalScore.trim()}/10)` : ''}`,
+          personalNote.trim() || 'Sem anotações registradas.',
+          { accentBorder: true }
+        );
+      }
+
+      const creditsText = `Análise exegética gerada pela plataforma Decifra Da Vinci (${title} · ${yearDisplay} · ${creatorName}). Perspectivas baseadas em ${thinkersList
+        .slice(0, 5)
+        .map((p) => p.name)
+        .filter(Boolean)
+        .join(', ')} e outros pensadores.`;
+      drawCardBox('Fontes e créditos', creditsText);
+
+      if (clean(result.synthesis?.conclusion)) {
+        addParagraph(`"${result.synthesis.conclusion}"`, {
+          italic: true,
+          size: 9.8,
+          color: [140, 98, 38],
+        });
       }
 
       // Rodapé em todas as páginas
       const totalPages = pdf.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
         pdf.setPage(i);
+        pdf.setDrawColor(210, 194, 170);
+        pdf.setLineWidth(0.25);
+        pdf.line(margin, pageH - 12, pageW - margin, pageH - 12);
         pdf.setFont('helvetica', 'italic');
         pdf.setFontSize(8);
         pdf.setTextColor(120, 105, 90);
         pdf.text(
-          `Decifra Da Vinci — Toda obra esconde um segredo.   |   Pagina ${i} de ${totalPages}`,
+          safeText(`${labels.footerLabel}  ·  Decifra Da Vinci  |  Página ${i} de ${totalPages}`),
           pageW / 2,
-          pageH - 8,
+          pageH - 7.5,
           { align: 'center' }
         );
       }
@@ -769,23 +1446,28 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
         .replace(/(^-|-$)/g, '');
       const filename = `decifra-da-vinci-${slug || 'obra'}.pdf`;
 
-      // Download compatível com Desktop, Chrome Android e WebView
+      if (pdfUrlRef.current) {
+        URL.revokeObjectURL(pdfUrlRef.current);
+      }
       const blob = pdf.output('blob');
       const url = URL.createObjectURL(blob);
+      pdfUrlRef.current = url;
+      setPdfFilename(filename);
+      setPdfDownloadUrl(url);
+
       const link = document.createElement('a');
       link.href = url;
       link.download = filename;
+      link.rel = 'noopener';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 
       setPdfFeedback('PDF baixado com sucesso!');
-      window.setTimeout(() => setPdfFeedback(null), 3500);
     } catch (err) {
       console.error('Erro ao gerar PDF:', err);
       setPdfFeedback('Não foi possível gerar o PDF agora. Tente novamente.');
-      window.setTimeout(() => setPdfFeedback(null), 4000);
+      window.setTimeout(() => setPdfFeedback(null), 5000);
     } finally {
       setExportingPdf(false);
     }
@@ -863,35 +1545,48 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
   return (
     <div className="full-dashboard-overlay fixed inset-0 z-[1500] overflow-y-auto bg-[#F4EFE6] text-[#1F1A17] pb-12">
       {/* Barra superior de retorno e exportação */}
-      <div className="no-print bg-[#EAE2D3] border-b border-[#D8CBB8] px-4 md:px-8 py-2.5">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <div className="no-print bg-[#EAE2D3] border-b border-[#D8CBB8] px-3 sm:px-4 md:px-8 py-2.5">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4C5B0] bg-[#FAF7F1] px-3.5 py-1.5 text-xs font-semibold text-[#3A2D1F] hover:border-[#A32018] hover:text-[#A32018] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D4C5B0] bg-[#FAF7F1] px-3 py-1.5 text-xs font-semibold text-[#3A2D1F] hover:border-[#A32018] hover:text-[#A32018] transition-colors cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft size={14} />
-            Voltar para cards
+            Voltar
           </button>
           <div className="flex items-center gap-2">
             <span className="hidden md:inline text-[11px] uppercase tracking-[0.16em] text-[#7D6B58] font-semibold">
               Modo Dashboard Completo
             </span>
-            {pdfFeedback && (
-              <span className="text-[11px] font-semibold text-[#642D2D] bg-[#FAF7F1] border border-[#C1A477]/60 rounded-full px-2.5 py-1">
-                {pdfFeedback}
-              </span>
+            {pdfDownloadUrl && !exportingPdf && (
+              <a
+                href={pdfDownloadUrl}
+                download={pdfFilename}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border border-[#A32018]/40 bg-[#FAF7F1] px-3 py-1.5 text-xs font-semibold text-[#A32018] hover:bg-[#F3E6E2] transition-colors whitespace-nowrap"
+              >
+                Abrir PDF
+              </a>
             )}
             <button
               type="button"
               disabled={exportingPdf}
               onClick={handleDownloadPdf}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8871A]/50 bg-[#FAF3E6] px-3.5 py-1.5 text-xs font-semibold text-[#8D621F] hover:bg-[#F3E6CE] transition-colors disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8871A]/50 bg-[#FAF3E6] px-3 py-1.5 text-xs font-semibold text-[#8D621F] hover:bg-[#F3E6CE] transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap"
             >
               {exportingPdf ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />}
-              {exportingPdf ? 'Gerando PDF...' : 'Baixar PDF'}
+              {exportingPdf ? 'Gerando...' : 'Baixar PDF'}
             </button>
           </div>
+          {pdfFeedback && (
+            <div className="w-full md:w-auto text-center md:text-right">
+              <span className="inline-block text-[11px] font-semibold text-[#642D2D] bg-[#FAF7F1] border border-[#C1A477]/60 rounded-full px-3 py-0.5">
+                {pdfFeedback}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -935,12 +1630,12 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
 
                 {/* Mini-pôster alinhado no Mobile para nunca cortar na dobra da tela */}
                 <div className="md:hidden shrink-0 flex flex-col items-center pt-1">
-                  <div className="w-24 aspect-[2/3] rotate-[1.5deg] rounded-xl overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.32)] border border-black/15 bg-[#1A1410]">
+                  <div className="w-24 aspect-[2/3] rotate-[1.5deg] rounded-xl overflow-hidden shadow-[0_10px_24px_rgba(0,0,0,0.32)] border border-black/15 bg-[#1A1410] flex items-center justify-center">
                     <img
-                      src={heroPoster}
+                      src={heroPoster || '/brand/logo-circular-512.png'}
                       alt={`Pôster de ${title}`}
                       onError={fallbackImg}
-                      className="w-full h-full object-cover object-center"
+                      className={heroPoster ? 'w-full h-full object-cover object-center' : 'w-14 h-14 object-contain opacity-80'}
                     />
                   </div>
                 </div>
@@ -976,12 +1671,12 @@ export const DecifraFullDashboard: React.FC<DecifraFullDashboardProps> = ({
 
             {/* Pôster grande na coluna direita (Desktop / Tablet) */}
             <div className="hidden md:flex md:col-span-4 flex-col items-center">
-              <div className="w-52 md:w-56 aspect-[2/3] rotate-[1.5deg] rounded-2xl overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.38)] border border-black/15 bg-[#1A1410]">
+              <div className="w-52 md:w-56 aspect-[2/3] rotate-[1.5deg] rounded-2xl overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.38)] border border-black/15 bg-[#1A1410] flex items-center justify-center">
                 <img
-                  src={heroPoster}
+                  src={heroPoster || '/brand/logo-circular-512.png'}
                   alt={`Pôster de ${title}`}
                   onError={fallbackImg}
-                  className="w-full h-full object-cover object-center"
+                  className={heroPoster ? 'w-full h-full object-cover object-center' : 'w-24 h-24 object-contain opacity-80'}
                 />
               </div>
               <p className="font-handwriting text-lg text-[#8C6226] italic text-center mt-3 max-w-[230px] leading-tight">

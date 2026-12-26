@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Decifra — Preview de Dispositivos (Poco X4, iPhone &amp; Samsung Tab S6)</title>
+  <style>
+    :root {
+      --bg: #171411;
+      --panel: #221d18;
+      --border: #3a3127;
+      --text: #f3ebdd;
+      --muted: #b5a795;
+      --accent: #c8871a;
+      --accent-hover: #df9b28;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #251f19 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: rgba(23, 20, 17, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid rgba(200, 135, 26, 0.45);
+      object-fit: cover;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-group {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    button, select {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #1a140d;
+    }
+
+    button.action-btn, select.action-select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    button.action-btn:hover, select.action-select:hover {
+      border-color: var(--accent);
+    }
+
+    select.action-select option {
+      background: #221d18;
+      color: var(--text);
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 28px;
+      padding: 24px 20px 40px;
+      overflow: auto;
+    }
+
+    .device-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .device-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .device-name {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .device-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(200, 135, 26, 0.16);
+      color: #ebb04d;
+      border: 1px solid rgba(200, 135, 26, 0.35);
+    }
+
+    .frame-scale-wrap {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .device-frame {
+      position: relative;
+      background: #0d0c0b;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+      transform-origin: top center;
+      transition: transform 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+
+    .frame-poco {
+      border-radius: 34px;
+      padding: 14px 10px 14px;
+      border: 3px solid #2b2927;
+    }
+
+    .frame-poco::before {
+      content: "";
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #141414;
+      border: 2px solid #262626;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .frame-iphone {
+      border-radius: 46px;
+      padding: 14px 12px 14px;
+      border: 3px solid #35322f;
+    }
+
+    .frame-iphone::before {
+      content: "";
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 24px;
+      border-radius: 999px;
+      background: #090909;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .frame-tablet {
+      border-radius: 24px;
+      padding: 16px;
+      border: 3px solid #302d2a;
+    }
+
+    .frame-tablet::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #232323;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .screen-wrap {
+      overflow: hidden;
+      background: #ede7df;
+    }
+
+    .frame-poco .screen-wrap {
+      border-radius: 22px;
+    }
+
+    .frame-iphone .screen-wrap {
+      border-radius: 34px;
+    }
+
+    .frame-tablet .screen-wrap {
+      border-radius: 12px;
+    }
+
+    iframe {
+      display: block;
+      border: none;
+      background: #ede7df;
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">
+      <img src="/logo.png" alt="Decifra" onerror="this.style.display='none'" />
+      <div>
+        <div class="brand-title">DECIFRA · Preview de Dispositivos</div>
+        <div class="brand-sub">Poco X4 · iPhone · Samsung Tab S6</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="btn-group" id="device-buttons">
+        <button type="button" data-device="poco-x4">Poco X4</button>
+        <button type="button" data-device="iphone">iPhone</button>
+        <button type="button" data-device="tab-s6">Samsung Tab S6</button>
+        <button type="button" data-device="all">Todos</button>
+      </div>
+
+      <button type="button" class="action-btn" id="btn-rotate" title="Alternar Retrato / Paisagem">
+        ↻ Girar (<span id="orientation-label">Retrato</span>)
+      </button>
+
+      <select class="action-select" id="zoom-select" title="Escala do preview">
+        <option value="auto">Zoom: Auto</option>
+        <option value="1">Zoom: 100%</option>
+        <option value="0.85">Zoom: 85%</option>
+        <option value="0.75">Zoom: 75%</option>
+        <option value="0.6">Zoom: 60%</option>
+      </select>
+
+      <button type="button" class="action-btn" id="btn-reload" title="Recarregar preview">
+        ⟳ Recarregar
+      </button>
+
+      <button type="button" class="action-btn" id="btn-open-app" title="Abrir app sem moldura">
+        ↗ Abrir App
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage"></main>
+
+  <script>
+    const DEVICES = {
+      'poco-x4': {
+        id: 'poco-x4',
+        name: 'Poco X4 Pro',
+        os: 'Android',
+        width: 393,
+        height: 873,
+        frameClass: 'frame-poco',
+        padX: 26,
+        padY: 34,
+        query: '?view=mobile',
+      },
+      'iphone': {
+        id: 'iphone',
+        name: 'iPhone',
+        os: 'iOS',
+        width: 390,
+        height: 844,
+        frameClass: 'frame-iphone',
+        padX: 30,
+        padY: 34,
+        query: '?view=mobile',
+      },
+      'tab-s6': {
+        id: 'tab-s6',
+        name: 'Samsung Tab S6',
+        os: 'Tablet',
+        width: 712,
+        height: 1138,
+        frameClass: 'frame-tablet',
+        padX: 38,
+        padY: 38,
+        query: '',
+      },
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    let currentDevice = params.get('device') || 'poco-x4';
+    if (!DEVICES[currentDevice] && currentDevice !== 'all') {
+      currentDevice = 'poco-x4';
+    }
+    let landscape = params.get('orientation') === 'landscape';
+    let zoomMode = params.get('zoom') || 'auto';
+
+    const stage = document.getElementById('stage');
+    const deviceButtons = document.querySelectorAll('#device-buttons button');
+    const btnRotate = document.getElementById('btn-rotate');
+    const orientationLabel = document.getElementById('orientation-label');
+    const zoomSelect = document.getElementById('zoom-select');
+    const btnReload = document.getElementById('btn-reload');
+    const btnOpenApp = document.getElementById('btn-open-app');
+
+    zoomSelect.value = zoomMode;
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+      next.set('device', currentDevice);
+      if (landscape) next.set('orientation', 'landscape');
+      if (zoomMode !== 'auto') next.set('zoom', zoomMode);
+      window.history.replaceState({}, '', `${window.location.pathname}?${next.toString()}`);
+    }
+
+    function computeScale(totalW, totalH, isMulti) {
+      if (zoomMode !== 'auto') return parseFloat(zoomMode);
+      const availH = Math.max(420, window.innerHeight - 150);
+      const availW = Math.max(320, window.innerWidth - 60);
+      const scaleH = availH / totalH;
+      const scaleW = isMulti ? Math.min(0.62, availW / (totalW * 1.15)) : (availW / totalW);
+      return Math.min(1, scaleH, scaleW);
+    }
+
+    function render() {
+      deviceButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.device === currentDevice);
+      });
+      orientationLabel.textContent = landscape ? 'Paisagem' : 'Retrato';
+
+      const list = currentDevice === 'all'
+        ? [DEVICES['poco-x4'], DEVICES['iphone'], DEVICES['tab-s6']]
+        : [DEVICES[currentDevice]];
+
+      const isMulti = list.length > 1;
+      stage.innerHTML = '';
+
+      list.forEach((dev) => {
+        const w = landscape ? dev.height : dev.width;
+        const h = landscape ? dev.width : dev.height;
+        const totalW = w + dev.padX;
+        const totalH = h + dev.padY;
+        const scale = computeScale(totalW, totalH, isMulti);
+
+        const card = document.createElement('section');
+        card.className = 'device-card';
+
+        const meta = document.createElement('div');
+        meta.className = 'device-meta';
+        meta.innerHTML = `
+          <span class="device-name">${dev.name}</span>
+          <span class="device-badge">${dev.os}</span>
+          <span>${w} × ${h}px · ${Math.round(scale * 100)}%</span>
+        `;
+
+        const wrap = document.createElement('div');
+        wrap.className = 'frame-scale-wrap';
+        wrap.style.width = `${Math.ceil(totalW * scale)}px`;
+        wrap.style.height = `${Math.ceil(totalH * scale)}px`;
+
+        const frame = document.createElement('div');
+        frame.className = `device-frame ${dev.frameClass}`;
+        frame.style.transform = `scale(${scale})`;
+
+        const screen = document.createElement('div');
+        screen.className = 'screen-wrap';
+
+        const iframe = document.createElement('iframe');
+        iframe.src = `/${dev.query}`;
+        iframe.width = String(w);
+        iframe.height = String(h);
+        iframe.title = `${dev.name} Preview`;
+        iframe.loading = 'eager';
+
+        screen.appendChild(iframe);
+        frame.appendChild(screen);
+        wrap.appendChild(frame);
+        card.appendChild(meta);
+        card.appendChild(wrap);
+        stage.appendChild(card);
+      });
+
+      syncUrl();
+    }
+
+    deviceButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentDevice = btn.dataset.device;
+        render();
+      });
+    });
+
+    btnRotate.addEventListener('click', () => {
+      landscape = !landscape;
+      render();
+    });
+
+    zoomSelect.addEventListener('change', (e) => {
+      zoomMode = e.target.value;
+      render();
+    });
+
+    btnReload.addEventListener('click', () => {
+      stage.querySelectorAll('iframe').forEach((frame) => {
+        frame.contentWindow?.location.reload();
+      });
+    });
+
+    btnOpenApp.addEventListener('click', () => {
+      const target = currentDevice === 'poco-x4' || currentDevice === 'iphone' ? '/?view=mobile' : '/';
+      window.open(target, '_blank', 'noopener');
+    });
+
+    window.addEventListener('resize', () => {
+      if (zoomMode === 'auto') render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

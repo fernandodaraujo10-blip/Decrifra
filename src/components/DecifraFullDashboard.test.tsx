@@ -68,6 +68,7 @@ describe('DecifraFullDashboard PDF export', () => {
       expect(screen.getByText(/PDF baixado com sucesso!/i)).toBeInTheDocument();
     });
 
+    expect(screen.getByRole('link', { name: /abrir pdf/i })).toHaveAttribute('href', 'blob:decifra-pdf');
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
 

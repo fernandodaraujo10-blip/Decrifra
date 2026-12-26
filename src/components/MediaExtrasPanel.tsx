@@ -7,6 +7,7 @@ import {
   type FranchiseResponse,
   type SeriesSeasonsResponse,
 } from '../services/mediaExtras';
+import { useBackLayer } from '../core/navigation-history';
 
 interface MediaExtrasPanelProps {
   title: string;
@@ -30,6 +31,9 @@ export const MediaExtrasPanel: React.FC<MediaExtrasPanelProps> = ({
   const [loadingSeason, setLoadingSeason] = useState(false);
   const [showEpisodes, setShowEpisodes] = useState(false);
   const [showLyrics, setShowLyrics] = useState(false);
+
+  useBackLayer(showEpisodes, 'media-episodes', () => setShowEpisodes(false));
+  useBackLayer(showLyrics, 'media-lyrics', () => setShowLyrics(false));
 
   useEffect(() => {
     let active = true;

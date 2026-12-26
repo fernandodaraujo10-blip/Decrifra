@@ -116,7 +116,7 @@ export const DevicePreviewShell: React.FC<{ children: React.ReactNode }> = ({ ch
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('view', id);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(window.history.state || {}, '', url.toString());
     }
   };
 

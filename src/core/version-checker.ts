@@ -26,8 +26,12 @@ export async function checkAppVersion() {
 }
 
 async function forceUpdate() {
-    // 1. Limpar localStorage
-    localStorage.clear();
+    // 1. Limpar localStorage com proteção
+    try {
+        localStorage.clear();
+    } catch {
+        // Ignora erro em navegadores com storage restrito
+    }
 
     // 2. Limpar Caches do navegador (Service Worker e outros)
     if ('caches' in window) {
