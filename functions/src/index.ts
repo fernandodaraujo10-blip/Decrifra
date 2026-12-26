@@ -32,3 +32,10 @@ export {
 
 // Proxy CORS de imagens para exportação fiel de PDF com pôsteres e cenas
 export { imageProxy } from "./imageProxy";
+
+// Curadoria de Filmes & Séries — Vale a Pena?, Match % (1 a 3 filmes) e Semelhantes
+export {
+  evaluateMovieWorth,
+  compareMoviesMatch,
+  getSimilarMovies,
+} from "./movieAdvisor";

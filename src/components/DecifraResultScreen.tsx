@@ -12,6 +12,7 @@ import {
   Sparkles,
   Star,
   Target,
+  ChevronRight,
   Users,
   Zap,
 } from 'lucide-react';
@@ -19,7 +20,9 @@ import { MovieAnalysis } from '../../types';
 import { fetchDynamicImage, getCachedImage, setCachedImage } from '../core/image-search';
 import { DecifraFullDashboard } from './DecifraFullDashboard';
 import { MediaExtrasPanel } from './MediaExtrasPanel';
+import { SpoilerVault } from './SpoilerVault';
 import { useBackLayer } from '../core/navigation-history';
+import { safeLocalGet, safeLocalSet } from '../core/safe-storage';
 
 type SectionItem = {
   id: string;
@@ -38,6 +41,7 @@ interface MusicResultScreenProps {
   artistImage: string;
   mediaType?: 'movie' | 'book' | 'music';
   isSeries?: boolean;
+  spoilerMode?: boolean;
   onSelectRelatedQuery?: (nextQuery: string) => void;
 }
 
@@ -90,13 +94,30 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
   artistImage,
   mediaType,
   isSeries = false,
+  spoilerMode = true,
   onSelectRelatedQuery,
 }) => {
+  const [viewMode, setViewMode] = useState<'editorial' | 'cards'>(() => {
+    const saved = safeLocalGet('decifra_result_view_mode');
+    return saved === 'cards' ? 'cards' : 'editorial';
+  });
+  const [spoilerRevealed, setSpoilerRevealed] = useState<boolean>(spoilerMode);
   const [topSectionId, setTopSectionId] = useState<string>('resumo');
   const [selectedSectionId, setSelectedSectionId] = useState<string>('essencia');
   const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
   const [selectedThinkerIndex, setSelectedThinkerIndex] = useState<number | null>(null);
   const [showFullDashboard, setShowFullDashboard] = useState<boolean>(false);
+
+  useEffect(() => {
+    setSpoilerRevealed(spoilerMode);
+  }, [spoilerMode, title]);
+
+  const handleChangeViewMode = (next: 'editorial' | 'cards') => {
+    setViewMode(next);
+    safeLocalSet('decifra_result_view_mode', next);
+    setIsSectionOpen(false);
+    setSelectedThinkerIndex(null);
+  };
 
   // Botão Voltar nativo do celular fecha apenas a camada atual (Dashboard → Pensador → Seção → Aba topo)
   useBackLayer(topSectionId !== 'resumo' && !isSectionOpen, 'result-top-tab', () => setTopSectionId('resumo'));
@@ -369,8 +390,268 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
             <p className="text-right text-[11px] font-semibold text-[#8D621F] -mt-1">{shareFeedback}</p>
           )}
 
-          {/* 2. Gênero / Ano / Autor/Dir (minimizado quando uma seção é aberta) */}
-          {!isSectionOpen && (
+          {/* Seletor de 3 formatos de leitura: Editorial (Padrão) | Cards | Dossiê PDF */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EAE2D4] border border-[#D8CBB8] p-1">
+            <button
+              type="button"
+              onClick={() => handleChangeViewMode('editorial')}
+              className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                viewMode === 'editorial'
+                  ? 'bg-[#642D2D] text-[#FAF7F1] shadow-sm'
+                  : 'text-[#5A4736] hover:bg-[#F5EFE3]'
+              }`}
+            >
+              Editorial
+            </button>
+            <button
+              type="button"
+              onClick={() => handleChangeViewMode('cards')}
+              className={`py-1.5 px-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                viewMode === 'cards'
+                  ? 'bg-[#642D2D] text-[#FAF7F1] shadow-sm'
+                  : 'text-[#5A4736] hover:bg-[#F5EFE3]'
+              }`}
+            >
+              Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFullDashboard(true)}
+              className="py-1.5 px-2 rounded-xl text-[11px] font-bold text-[#8D621F] hover:bg-[#F5EFE3] transition-all cursor-pointer"
+            >
+              Dossiê · PDF
+            </button>
+          </div>
+
+          {/* ================= MODO EDITORIAL (PADRÃO — LEITURA FLUIDA ESTILO VALE A PENA?) ================= */}
+          {viewMode === 'editorial' && !isSectionOpen && (
+            <div className="space-y-3.5 pb-6">
+              {/* Card Hero Editorial */}
+              <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-3.5">
+                <div className="flex gap-3.5 items-start">
+                  <div className="w-20 sm:w-24 aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-[#D8CBB8] bg-[#1A1410] flex items-center justify-center">
+                    <img
+                      src={dynamicImage || artistImage || '/brand/logo-circular-512.png'}
+                      alt={title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5EFE3] border border-[#C1A477] text-[10px] font-bold text-[#8D621F]">
+                        NOTAS ({overallRating})
+                      </span>
+                      {result.info?.year && (
+                        <span className="text-[11px] font-semibold text-[#7D6B58]">{result.info.year}</span>
+                      )}
+                      {result.info?.duration && (
+                        <span className="text-[11px] text-[#7D6B58]">· {result.info.duration}</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#5A4736] leading-snug">
+                      <strong>Gênero:</strong> {compactGenre}
+                    </p>
+                    <p className="text-xs text-[#5A4736] leading-snug break-words">
+                      <strong>Autor/Dir:</strong> {result.info?.director || result.info?.author || 'N/A'}
+                    </p>
+                    {result.info?.whereToWatch && (
+                      <p className="text-[11px] text-[#8D621F] font-medium">
+                        Onde encontrar: {result.info.whereToWatch}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {result.exegesis?.centralThesis && (
+                  <div className="rounded-xl border border-[#D4B475]/70 bg-[#F5EFE3] p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#A32018] mb-1">
+                      TESE CENTRAL
+                    </p>
+                    <p className="text-xs sm:text-sm font-medium text-[#2A2018] leading-relaxed">
+                      {result.exegesis.centralThesis}
+                    </p>
+                  </div>
+                )}
+
+                {result.info?.synopsis && (
+                  <p className="text-xs sm:text-sm text-[#2C241D] leading-relaxed">
+                    {result.info.synopsis}
+                  </p>
+                )}
+
+                {result.whyWatch && (
+                  <p className="text-xs text-[#5A4736] italic border-l-2 border-[#C1A477] pl-3">
+                    {result.whyWatch}
+                  </p>
+                )}
+              </section>
+
+              {/* Extras (Franquia / Temporadas / YouTube / Letra) */}
+              <MediaExtrasPanel
+                title={title}
+                creator={result.info?.director || result.info?.author}
+                mediaType={mediaType}
+                isSeries={isSeries}
+                lyrics={result.lyrics}
+                onSelectQuery={onSelectRelatedQuery}
+              />
+
+              {/* Critérios & Notas */}
+              {(result.ratings?.length || 0) > 0 && (
+                <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A32018]">
+                    AVALIAÇÃO DETALHADA
+                  </p>
+                  <div className="space-y-2.5">
+                    {(result.ratings || []).map((r, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex justify-between text-xs text-[#2C241D]">
+                          <span className="font-semibold">{r.criterion}</span>
+                          <strong className="text-[#9E650F]">{r.score}/10</strong>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#E6DAC8] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#642D2D] to-[#C48F36]"
+                            style={{ width: `${Math.min(100, Math.max(10, Number(r.score) * 10))}%` }}
+                          />
+                        </div>
+                        {r.explanation && (
+                          <p className="text-[11px] text-[#6B5D4D] leading-snug">{r.explanation}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Simbolismos & Camadas Ocultas */}
+              {((result.symbols?.length || 0) > 0 || (result.hiddenElements?.length || 0) > 0) && (
+                <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A32018]">
+                    SIMBOLISMOS & CAMADAS OCULTAS
+                  </p>
+                  {(result.symbols || []).map((sym, idx) => (
+                    <div key={idx} className="rounded-xl border border-[#E6DAC8] bg-white p-3 space-y-1">
+                      <p className="text-xs font-bold text-[#642D2D]">{sym.name}</p>
+                      <p className="text-xs text-[#2C241D] leading-relaxed">{sym.representation}</p>
+                      {sym.reflection && (
+                        <p className="text-[11px] text-[#7D6B58] italic">{sym.reflection}</p>
+                      )}
+                    </div>
+                  ))}
+                  {(result.hiddenElements?.length || 0) > 0 && (
+                    <ul className="space-y-1.5 text-xs text-[#2C241D] list-disc pl-4 pt-1">
+                      {(result.hiddenElements || []).map((el, idx) => (
+                        <li key={idx} className="leading-relaxed">{el}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+
+              {/* Personagens & Conflitos */}
+              {(result.characters?.length || 0) > 0 && (
+                <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A32018]">
+                    PERSONAGENS & ARCO NARRATIVO
+                  </p>
+                  <div className="space-y-2">
+                    {(result.characters || []).map((ch, idx) => (
+                      <div key={idx} className="rounded-xl border border-[#E6DAC8] bg-white p-3 space-y-0.5">
+                        <p className="text-xs font-bold text-[#1D1814]">
+                          {ch.name}{' '}
+                          <span className="font-normal text-[#8D621F]">· {ch.dramaticFunction}</span>
+                        </p>
+                        <p className="text-xs text-[#3A2D1F] leading-relaxed">{ch.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Final Explicado — Cofre Cinematográfico de Spoiler com Cadeado Dourado */}
+              {(result.spoilers?.finalExplained || result.spoilers?.twists) && (
+                <section className={spoilerRevealed ? 'rounded-2xl border border-[#A32018]/35 bg-[#FAF7F1] p-4 shadow-sm' : ''}>
+                  <SpoilerVault
+                    revealed={spoilerRevealed}
+                    onReveal={() => setSpoilerRevealed(true)}
+                    onLock={() => setSpoilerRevealed(false)}
+                    title="FINAL EXPLICADO & REVIRAVOLTAS"
+                  >
+                    <div className="space-y-2 text-xs sm:text-sm leading-relaxed">
+                      {result.spoilers?.twists && (
+                        <p><strong>Virada central:</strong> {result.spoilers.twists}</p>
+                      )}
+                      {result.spoilers?.finalExplained && (
+                        <p>{result.spoilers.finalExplained}</p>
+                      )}
+                      {result.spoilers?.postEndingSymbols && (
+                        <p className="text-xs opacity-80 italic">{result.spoilers.postEndingSymbols}</p>
+                      )}
+                    </div>
+                  </SpoilerVault>
+                </section>
+              )}
+
+              {/* Curiosidades */}
+              {(result.curiosities?.length || 0) > 0 && (
+                <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A32018]">
+                    CURIOSIDADES VERIFICADAS
+                  </p>
+                  <ul className="space-y-2 text-xs text-[#2C241D]">
+                    {(result.curiosities || []).map((c, idx) => (
+                      <li key={idx} className="rounded-xl border border-[#E6DAC8] bg-white p-2.5 leading-relaxed">
+                        <strong className="text-[#642D2D]">{c.title}:</strong> {c.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Grandes Pensadores */}
+              {(result.perspectives?.length || 0) > 0 && (
+                <section className="rounded-2xl border border-[#DFD4C4] bg-[#FAF7F1] p-4 shadow-sm space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#A32018]">
+                    VISÃO DOS GRANDES PENSADORES ({result.perspectives.length})
+                  </p>
+                  <div className="space-y-2">
+                    {result.perspectives.map((p, idx) => {
+                      const meta = resolveThinkerMeta(p.name || p.source);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSectionId('visoes');
+                            setIsSectionOpen(true);
+                            setSelectedThinkerIndex(idx);
+                          }}
+                          className="w-full text-left rounded-xl border border-[#E6DAC8] bg-white p-3 hover:border-[#C8871A] transition-colors flex items-start gap-3 cursor-pointer"
+                        >
+                          <img
+                            src={meta.portraitUrl}
+                            alt={p.name}
+                            className="w-11 h-11 rounded-full object-cover border border-[#C1A477] shrink-0"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="text-xs font-bold text-[#642D2D]">{p.name}</p>
+                            <p className="text-[11.5px] text-[#3A2D1F] line-clamp-2 leading-snug">
+                              {p.impactPhrase || p.interpretation || p.intro}
+                            </p>
+                          </div>
+                          <ChevronRight size={15} className="text-[#9E650F] shrink-0 mt-1" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* 2. Gênero / Ano / Autor/Dir (modo Cards quando nenhuma seção está aberta) */}
+          {viewMode === 'cards' && !isSectionOpen && (
             <>
               <section className="rounded-[1.15rem] border border-[#E4D4C1] bg-[#FFFDF8] px-3 py-2 shadow-sm">
                 <div className="space-y-0.5 text-[0.8rem] text-[#2C251F] leading-snug">
@@ -462,6 +743,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
           <div className="h-px w-full bg-[#D8C9B8]" />
         </div>
 
+        {(viewMode === 'cards' || isSectionOpen) && (
         <section className="rounded-[1.15rem] border border-[#DCCBB7] bg-[#EEE7DC] p-2">
           {!isSectionOpen ? (
             <div className="grid grid-cols-2 gap-2 content-start">
@@ -790,6 +1072,7 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
             </div>
           )}
         </section>
+        )}
       </div>
     </div>
   );

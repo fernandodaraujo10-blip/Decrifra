@@ -80,6 +80,15 @@ import {
   type ArtistTrackItem,
 } from './src/services/mediaExtras';
 import { CompleteProfileModal } from './src/components/CompleteProfileModal';
+import { MovieAdvisorPanel, type AdvisorSubMode } from './src/components/MovieAdvisorPanel';
+import { OfflineLibrarySection } from './src/components/OfflineLibrarySection';
+import {
+  computeOverallRating,
+  listOfflineAnalyses,
+  removeOfflineAnalysis,
+  saveOfflineAnalysis,
+  type OfflineAnalysisEntry,
+} from './src/core/offline-library';
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>
 ) {
@@ -930,6 +939,8 @@ const App: React.FC = () => {
   const [toast, setToast] = useState<string | null>(null);
 
   const [moviesQuery, setMoviesQuery] = useState('');
+  const [moviesSubMode, setMoviesSubMode] = useState<'decipher' | AdvisorSubMode>('decipher');
+  const [advisorHasResult, setAdvisorHasResult] = useState(false);
   const [moviesSearchType, setMoviesSearchType] = useState<MoviesSearchType>('movie');
   const [moviesAnalysisType, setMoviesAnalysisType] = useState<MoviesAnalysisTypeOption>("Final explicado, símbolos e mensagem central");
   const [moviesResponseStyle] = useState<MoviesResponseStyle>('profundo');
@@ -947,7 +958,11 @@ const App: React.FC = () => {
   const [recentSeries, setRecentSeries] = useState<string[]>([]);
 
   const [booksQuery, setBooksQuery] = useState('');
+  const [booksSpoilerMode, setBooksSpoilerMode] = useState(false);
   const [booksSearchType, setBooksSearchType] = useState<BooksSearchType>('book');
+  const [offlineMovies, setOfflineMovies] = useState<OfflineAnalysisEntry[]>([]);
+  const [offlineBooks, setOfflineBooks] = useState<OfflineAnalysisEntry[]>([]);
+  const [offlineMusic, setOfflineMusic] = useState<OfflineAnalysisEntry[]>([]);
   const [booksAnalysisType, setBooksAnalysisType] = useState<BooksAnalysisTypeOption>("Tema central, personagens e simbolismos");
   const [booksDepthMode, setBooksDepthMode] = useState<BooksDepthMode>('deep');
   const [booksFocusChip, setBooksFocusChip] = useState<BooksFocusChipOption | null>(null);
@@ -1089,6 +1104,11 @@ const App: React.FC = () => {
     () => setArtistTracks([])
   );
   useBackLayer(Boolean(moviesResult && activeTab === 'movies_series'), 'movies-result', () => setMoviesResult(null));
+  useBackLayer(
+    Boolean(moviesSubMode !== 'decipher' && activeTab === 'movies_series' && !moviesResult),
+    'movies-submode',
+    () => setMoviesSubMode('decipher')
+  );
   useBackLayer(Boolean(booksResult && activeTab === 'books'), 'books-result', () => setBooksResult(null));
   useBackLayer(Boolean(musicResult && activeTab === 'music'), 'music-result', () => setMusicResult(null));
   useBackLayer(showLoginModal, 'modal-login', () => setShowLoginModal(false));
@@ -1195,6 +1215,17 @@ const App: React.FC = () => {
       setRecentBooks(JSON.parse(safeLocalGet('decifra_recent_book_queries') || '[]'));
       setRecentAuthors(JSON.parse(safeLocalGet('decifra_recent_author_queries') || '[]'));
     } catch { }
+    Promise.all([
+      listOfflineAnalyses('movie'),
+      listOfflineAnalyses('book'),
+      listOfflineAnalyses('music'),
+    ])
+      .then(([m, b, mu]) => {
+        setOfflineMovies(m);
+        setOfflineBooks(b);
+        setOfflineMusic(mu);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => { safeLocalSet('decifra_notifications_enabled', String(notificationsEnabled)); }, [notificationsEnabled]);
@@ -1363,11 +1394,29 @@ const App: React.FC = () => {
       const result = await interpretMovie(cleaned, mode, 'musica', { ...payload, focusChip: payload.chipFocus });
       if (reqId !== musicAnalysisRequestId.current) return;
       setMusicResult(result);
+      const displayMusicTitle = musicSearchType === 'track' ? result?.info?.originalTitle || cleaned : cleaned;
+      saveOfflineAnalysis({
+        category: 'music',
+        title: displayMusicTitle,
+        poster: selectedMusicPoster || '',
+        year: String(result?.info?.year || ''),
+        rating: computeOverallRating(result),
+        analysis: result,
+      }).then(setOfflineMusic);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, 'musica', result.info?.synopsis).then((perspectives) => {
           if (reqId !== musicAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
+            const enriched = { ...result, perspectives };
             setMusicResult((prev) => (prev ? { ...prev, perspectives } : prev));
+            saveOfflineAnalysis({
+              category: 'music',
+              title: displayMusicTitle,
+              poster: selectedMusicPoster || '',
+              year: String(result?.info?.year || ''),
+              rating: computeOverallRating(enriched),
+              analysis: enriched,
+            }).then(setOfflineMusic);
           }
         });
       }
@@ -1458,11 +1507,31 @@ const App: React.FC = () => {
       const result = await interpretMovie(cleaned, mode, contentType, payload);
       if (reqId !== moviesAnalysisRequestId.current) return;
       setMoviesResult(result);
+      const displayMovieTitle = result?.info?.originalTitle || cleaned;
+      saveOfflineAnalysis({
+        category: 'movie',
+        title: displayMovieTitle,
+        poster: selectedMoviePoster || '',
+        year: String(result?.info?.year || ''),
+        rating: computeOverallRating(result),
+        isSeries: moviesSearchType === 'series',
+        analysis: result,
+      }).then(setOfflineMovies);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, contentType, result.info?.synopsis).then((perspectives) => {
           if (reqId !== moviesAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
+            const enriched = { ...result, perspectives };
             setMoviesResult((prev) => (prev ? { ...prev, perspectives } : prev));
+            saveOfflineAnalysis({
+              category: 'movie',
+              title: displayMovieTitle,
+              poster: selectedMoviePoster || '',
+              year: String(result?.info?.year || ''),
+              rating: computeOverallRating(enriched),
+              isSeries: moviesSearchType === 'series',
+              analysis: enriched,
+            }).then(setOfflineMovies);
           }
         });
       }
@@ -1507,11 +1576,29 @@ const App: React.FC = () => {
       const result = await interpretMovie(cleaned, mode, 'livro', payload);
       if (reqId !== booksAnalysisRequestId.current) return;
       setBooksResult(result);
+      const displayBookTitle = booksSearchType === 'book' ? result?.info?.originalTitle || cleaned : cleaned;
+      saveOfflineAnalysis({
+        category: 'book',
+        title: displayBookTitle,
+        poster: selectedBookPoster || '',
+        year: String(result?.info?.year || ''),
+        rating: computeOverallRating(result),
+        analysis: result,
+      }).then(setOfflineBooks);
       if (!result.perspectives || result.perspectives.length === 0) {
         interpretThinkers(cleaned, mode, 'livro', result.info?.synopsis).then((perspectives) => {
           if (reqId !== booksAnalysisRequestId.current) return;
           if (perspectives.length > 0) {
+            const enriched = { ...result, perspectives };
             setBooksResult((prev) => (prev ? { ...prev, perspectives } : prev));
+            saveOfflineAnalysis({
+              category: 'book',
+              title: displayBookTitle,
+              poster: selectedBookPoster || '',
+              year: String(result?.info?.year || ''),
+              rating: computeOverallRating(enriched),
+              analysis: enriched,
+            }).then(setOfflineBooks);
           }
         });
       }
@@ -1621,16 +1708,22 @@ const App: React.FC = () => {
 
   const renderMusic = () => {
     const musicCards = (
-      <CardsSection title="Destaques de hoje" onSelect={(id) => {
-        if (id === 'mensagem') setMusicAnalysisType('Significado da letra e mensagem central');
-        if (id === 'sentimento') setMusicAnalysisType('Emoção principal e sentimento');
-        if (id === 'contexto') setMusicAnalysisType('Contexto da canção');
-        setToast('Destaque aplicado à sua próxima análise.');
-      }} cards={[
-        { id: 'mensagem', title: 'MENSAGEM DA LETRA', subtitle: '', image: MUSIC_CARD_MENSAGEM_URL, hideOverlay: true },
-        { id: 'sentimento', title: 'SENTIMENTO CENTRAL', subtitle: '', image: MUSIC_CARD_SENTIMENTO_URL, hideOverlay: true },
-        { id: 'contexto', title: 'CONTEXTO DA CANÇÃO', subtitle: '', image: MUSIC_CARD_CONTEXTO_URL, hideOverlay: true },
-      ]} />
+      <OfflineLibrarySection
+        entries={offlineMusic}
+        emptySuggestions={QUICK_SUGGESTIONS.music[musicSearchType]}
+        onOpenEntry={(entry) => {
+          setQuery(entry.title);
+          setSelectedMusicPoster(entry.poster || null);
+          setMusicResult(entry.analysis);
+        }}
+        onRemoveEntry={(id) => {
+          removeOfflineAnalysis('music', id).then(setOfflineMusic);
+        }}
+        onSelectSuggestion={(title) => {
+          setQuery(title);
+          runMusicAnalysis(title);
+        }}
+      />
     );
 
     return (
@@ -1755,12 +1848,9 @@ const App: React.FC = () => {
                 </div>
               </div>
             )}
-            <DropdownField label="Tipo de análise" value={musicAnalysisType} isOpen={showMusicDropdown} onToggle={() => setShowMusicDropdown((v) => !v)} options={MUSIC_ANALYSIS_TYPES} onSelect={(v) => { setMusicAnalysisType(v as MusicAnalysisTypeOption); setShowMusicDropdown(false); }} />
-            <div>
-              <label className="block text-[#3A2E24] text-lg serif mb-1.5">Foco</label>
-              <SegmentedToggle value={musicMainFocus} onChange={(v) => setMusicMainFocus(v as MusicMainFocus)} options={[{ id: 'lyrics', label: 'LETRA' }, { id: 'context', label: 'CONTEXTO' }, { id: 'emotion', label: 'EMOÇÃO' }]} />
-            </div>
-            <ChipsRow chips={["Simbologia", "Refrão", "Sentimento", "Referências"]} value={musicChipFocus} onChange={(v) => setMusicChipFocus(v as MusicFocusChipOption | null)} />
+            <p className="text-[11px] text-[#7D6B58] leading-snug">
+              Análise completa automática: significado da letra, emoções, referências, curiosidades e 10 grandes pensadores.
+            </p>
             <InterpretButton disabled={musicLoading || normalize(query).length === 0} loading={musicLoading} onClick={runMusicAnalysis} />
             {musicError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{musicError}</p>}
           </section>
@@ -1787,32 +1877,86 @@ const App: React.FC = () => {
 
   const renderMovies = () => {
     const movieSuggestionsNode = (
-      <SuggestionsSection
-        onViewAll={() => setToast('Mostrando todas as sugestões de hoje.')}
-        onSelect={(id) => {
-          if (id === 'final_explicado') {
-            setMoviesAnalysisType('Final explicado, símbolos e mensagem central');
-            setMoviesFocusChip('Arco final');
-            setToast('Sugestão "Final explicado" aplicada.');
-            return;
-          }
-          if (id === 'simbolismos') {
-            setMoviesAnalysisType('Simbolismos e temas ocultos');
-            setMoviesFocusChip('Temas');
-            setToast('Sugestão "Simbolismos" aplicada.');
-            return;
-          }
-          setMoviesAnalysisType('Personagens e arco narrativo');
-          setMoviesFocusChip('Personagens');
-          setToast('Sugestão "Arco dos personagens" aplicada.');
+      <OfflineLibrarySection
+        entries={offlineMovies}
+        emptySuggestions={QUICK_SUGGESTIONS.movies[moviesSearchType]}
+        onOpenEntry={(entry) => {
+          setMoviesQuery(entry.title);
+          setSelectedMoviePoster(entry.poster || null);
+          if (entry.isSeries) setMoviesSearchType('series');
+          setMoviesResult(entry.analysis);
+        }}
+        onRemoveEntry={(id) => {
+          removeOfflineAnalysis('movie', id).then(setOfflineMovies);
+        }}
+        onSelectSuggestion={(title) => {
+          setMoviesQuery(title);
+          runMoviesAnalysis(title);
         }}
       />
     );
 
+    const hideMoviesChrome = moviesSubMode !== 'decipher' && advisorHasResult;
+
     return (
-      <div className={forceMobileView ? (moviesResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+      <div className={forceMobileView ? (moviesResult ? "h-full" : "h-full flex flex-col gap-2") : (moviesSubMode === 'decipher' ? "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2" : "flex flex-col gap-3 max-w-4xl mx-auto w-full")}>
         <div className={`${moviesResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
-          <MoviesHeroBanner />
+          {!hideMoviesChrome && <MoviesHeroBanner />}
+          {!hideMoviesChrome && (
+          <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#EAE2D4] border border-[#D8CBB8] p-1">
+            {[
+              { id: 'decipher' as const, label: 'Decifrar' },
+              { id: 'worth' as const, label: 'Vale a Pena?' },
+              { id: 'match' as const, label: 'Match %' },
+              { id: 'similar' as const, label: 'Parecidos' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setAdvisorHasResult(false);
+                  setMoviesSubMode(tab.id);
+                }}
+                className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer truncate ${
+                  moviesSubMode === tab.id
+                    ? 'bg-[#642D2D] text-[#FAF7F1] shadow-sm'
+                    : 'text-[#5A4736] hover:bg-[#F5EFE3]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          )}
+          {moviesSubMode !== 'decipher' ? (
+            <div className="space-y-3">
+              {!hideMoviesChrome && (
+              <SegmentedToggle
+                value={moviesSearchType}
+                onChange={(v) => setMoviesSearchType(v as MoviesSearchType)}
+                options={[
+                  { id: 'movie', label: 'FILME' },
+                  { id: 'series', label: 'SÉRIE' }
+                ]}
+              />
+              )}
+              <MovieAdvisorPanel
+                subMode={moviesSubMode}
+                mediaType={moviesSearchType}
+                onChangeSubMode={(next) => {
+                  setAdvisorHasResult(false);
+                  setMoviesSubMode(next);
+                }}
+                onHasResultChange={setAdvisorHasResult}
+                onDecipherTitle={(chosenTitle) => {
+                  setAdvisorHasResult(false);
+                  setMoviesSubMode('decipher');
+                  setMoviesQuery(chosenTitle);
+                  runMoviesAnalysis(chosenTitle);
+                }}
+              />
+            </div>
+          ) : (
           <section className="rounded-[1.6rem] bg-[#F6F3EE] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.1)] px-3 py-3 space-y-2.5">
             <SegmentedToggle
               value={moviesSearchType}
@@ -1872,30 +2016,17 @@ const App: React.FC = () => {
                 </button>
               </div>
             </div>
-            <DropdownField label="Tipo de análise" value={moviesAnalysisType} isOpen={moviesShowDropdown} onToggle={() => setMoviesShowDropdown((v) => !v)} options={MOVIES_ANALYSIS_TYPES} onSelect={(v) => { setMoviesAnalysisType(v as MoviesAnalysisTypeOption); setMoviesShowDropdown(false); }} />
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'Personagens', label: 'Personagens', icon: Users },
-                { id: 'Temas', label: 'Temas', icon: Compass },
-                { id: 'Contexto', label: 'Contexto', icon: Globe },
-                { id: 'Arco final', label: 'Arco final', icon: TrendingUp },
-              ].map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => setMoviesFocusChip(moviesFocusChip === id ? null : id as MoviesFocusChipOption)}
-                  className={`px-3 py-1.5 rounded-full border text-xs font-medium transition-all flex items-center gap-1.5 ${moviesFocusChip === id ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-[#F4F0EA] border-[#D7D0C6] text-[#60554A]'}`}
-                >
-                  <Icon size={14} strokeWidth={1.8} />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <p className="text-[11px] text-[#7D6B58] leading-snug">
+              Análise completa automática: essência, notas, personagens, simbolismos, curiosidades e 10 grandes pensadores.
+            </p>
             <InterpretButton disabled={moviesLoading || normalize(moviesQuery).length === 0} loading={moviesLoading} onClick={runMoviesAnalysis} />
             {moviesError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{moviesError}</p>}
           </section>
-          {!moviesResult && <div className={forceMobileView ? '' : 'md:hidden'}>{movieSuggestionsNode}</div>}
+          )}
+          {!moviesResult && moviesSubMode === 'decipher' && <div className={forceMobileView ? '' : 'md:hidden'}>{movieSuggestionsNode}</div>}
         </div>
 
+        {(moviesResult || moviesSubMode === 'decipher') && (
         <div className={moviesResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
           {moviesResult ? (
             <DecifraResultScreen
@@ -1906,6 +2037,7 @@ const App: React.FC = () => {
               artistImage={selectedMoviePoster || PREMIUM_AVATAR_URL}
               mediaType="movie"
               isSeries={moviesSearchType === 'series'}
+              spoilerMode={moviesSpoilerMode}
               onSelectRelatedQuery={(nextTitle) => {
                 setMoviesQuery(nextTitle);
                 runMoviesAnalysis(nextTitle);
@@ -1915,22 +2047,28 @@ const App: React.FC = () => {
             renderDesktopEmptyState('um filme ou série', Film, movieSuggestionsNode)
           )}
         </div>
+        )}
       </div>
     );
   };
 
   const renderBooks = () => {
     const booksCards = (
-      <CardsSection title="Explorar hoje" onSelect={(id) => {
-        if (id === 'tema') setBooksAnalysisType('Tema central, personagens e simbolismos');
-        if (id === 'personagens') setBooksFocusChip('Personagens');
-        if (id === 'camadas') setBooksAnalysisType('Camadas do texto e subtexto');
-        setToast('Exploração aplicada à sua próxima leitura.');
-      }} cards={[
-        { id: 'tema', title: 'TEMA CENTRAL', subtitle: '', image: BOOKS_CARD_TEMA_URL, hideOverlay: true },
-        { id: 'personagens', title: 'PERSONAGENS', subtitle: '', image: BOOKS_CARD_PERSONAGENS_URL, hideOverlay: true },
-        { id: 'camadas', title: 'CAMADAS DO TEXTO', subtitle: '', image: BOOKS_CARD_CAMADAS_URL, hideOverlay: true },
-      ]} />
+      <OfflineLibrarySection
+        entries={offlineBooks}
+        emptySuggestions={QUICK_SUGGESTIONS.books[booksSearchType]}
+        onOpenEntry={(entry) => {
+          setBooksQuery(entry.title);
+          setSelectedBookPoster(entry.poster || null);
+          setBooksResult(entry.analysis);
+        }}
+        onRemoveEntry={(id) => {
+          removeOfflineAnalysis('book', id).then(setOfflineBooks);
+        }}
+        onSelectSuggestion={(title) => {
+          setBooksQuery(title);
+        }}
+      />
     );
 
     return (
@@ -1970,12 +2108,30 @@ const App: React.FC = () => {
               onSubmit={runBooksAnalysis}
               onSelectSuggestion={(title, poster) => { setBooksQuery(title); setSelectedBookPoster(poster || null); setBooksShowHistory(false); setBooksShowResults(false); }}
             />
-            <DropdownField label="Tipo de análise" value={booksAnalysisType} isOpen={booksShowDropdown} onToggle={() => setBooksShowDropdown((v) => !v)} options={BOOKS_ANALYSIS_TYPES} onSelect={(v) => { setBooksAnalysisType(v as BooksAnalysisTypeOption); setBooksShowDropdown(false); }} />
-            <div>
-              <label className="block text-[#3A2E24] text-lg serif mb-1.5">Profundidade</label>
-              <SegmentedToggle value={booksDepthMode} onChange={(v) => setBooksDepthMode(v as BooksDepthMode)} options={[{ id: 'quick', label: 'RÁPIDA' }, { id: 'deep', label: 'PROFUNDA' }]} />
+            <div className="space-y-2">
+              <label className="block text-[#3A2E24] text-sm font-semibold">Modo spoiler</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBooksSpoilerMode(false)}
+                  className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${!booksSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
+                >
+                  <Eye size={16} strokeWidth={1.6} />
+                  SEM SPOILER
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBooksSpoilerMode(true)}
+                  className={`h-9 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold transition-colors ${booksSpoilerMode ? 'bg-[#F3E4CA] border-[#CFA14F] text-[#8D621F]' : 'bg-white border-[#DED7CB] text-[#8F8478]'}`}
+                >
+                  <EyeOff size={16} strokeWidth={1.6} />
+                  COM SPOILER
+                </button>
+              </div>
             </div>
-            <ChipsRow chips={["Resumo", "Personagens", "Contexto", "Citações"]} value={booksFocusChip} onChange={(v) => setBooksFocusChip(v as BooksFocusChipOption | null)} />
+            <p className="text-[11px] text-[#7D6B58] leading-snug">
+              Análise literária completa automática: tese, personagens, simbolismos, contexto, curiosidades e 10 pensadores.
+            </p>
             <InterpretButton disabled={booksLoading || normalize(booksQuery).length === 0} loading={booksLoading} onClick={runBooksAnalysis} />
             {booksError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{booksError}</p>}
           </section>
@@ -1991,6 +2147,7 @@ const App: React.FC = () => {
               bannerImage={BOOKS_HERO_URL}
               artistImage={selectedBookPoster || PREMIUM_AVATAR_URL}
               mediaType="book"
+              spoilerMode={booksSpoilerMode}
             />
           ) : (
             renderDesktopEmptyState('um livro ou autor', BookOpen, booksCards)
