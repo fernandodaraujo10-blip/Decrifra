@@ -390,8 +390,15 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
             <p className="text-right text-[11px] font-semibold text-[#8D621F] -mt-1">{shareFeedback}</p>
           )}
 
-          {/* Seletor de 3 formatos de leitura: Editorial (Padrão) | Cards | Dossiê PDF */}
+          {/* Seletor de 3 formatos de leitura: Dossiê · PDF | Editorial | Cards */}
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#EAE2D4] border border-[#D8CBB8] p-1">
+            <button
+              type="button"
+              onClick={() => setShowFullDashboard(true)}
+              className="py-1.5 px-2 rounded-xl text-[11px] font-bold text-[#8D621F] hover:bg-[#F5EFE3] transition-all cursor-pointer"
+            >
+              Dossiê · PDF
+            </button>
             <button
               type="button"
               onClick={() => handleChangeViewMode('editorial')}
@@ -413,13 +420,6 @@ const DecifraResultScreen: React.FC<MusicResultScreenProps> = ({
               }`}
             >
               Cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowFullDashboard(true)}
-              className="py-1.5 px-2 rounded-xl text-[11px] font-bold text-[#8D621F] hover:bg-[#F5EFE3] transition-all cursor-pointer"
-            >
-              Dossiê · PDF
             </button>
           </div>
 

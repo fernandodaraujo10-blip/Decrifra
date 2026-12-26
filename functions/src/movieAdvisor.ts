@@ -15,6 +15,13 @@ const MODEL_CANDIDATES = [
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 dias
 
+type AdvisorMediaType = "movie" | "series" | "book" | "music";
+
+function normalizeMediaType(raw: any): AdvisorMediaType {
+  if (raw === "series" || raw === "book" || raw === "music") return raw;
+  return "movie";
+}
+
 function slugifyCacheKey(parts: string[]): string {
   return parts
     .map((p) =>
@@ -38,11 +45,12 @@ function formatUsd(amount?: number): string {
   return `US$ ${amount}`;
 }
 
-interface TmdbMediaSnapshot {
+interface MediaSnapshot {
   id: number;
-  mediaType: "movie" | "tv";
+  mediaType: "movie" | "tv" | "book" | "music";
   title: string;
   originalTitle: string;
+  creator: string;
   year: string;
   poster: string;
   backdrop: string;
@@ -51,6 +59,7 @@ interface TmdbMediaSnapshot {
   voteAverage: number;
   voteCount: number;
   runtimeMinutes: number;
+  pageCount: number;
   budget: number;
   revenue: number;
   companies: string[];
@@ -80,11 +89,99 @@ async function fetchJsonSafe(url: string, timeoutMs = 6000): Promise<any | null>
   }
 }
 
+async function resolveBookMedia(query: string): Promise<MediaSnapshot | null> {
+  const gb = await fetchJsonSafe(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=3`
+  );
+  const item = (gb?.items || []).find((i: any) => i?.volumeInfo?.title);
+  if (item) {
+    const v = item.volumeInfo;
+    const rawThumb = String(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail || "").replace(/^http:/, "https:");
+    const avg = Number(v.averageRating || 0);
+    return {
+      id: 0,
+      mediaType: "book",
+      title: String(v.title || query),
+      originalTitle: String(v.title || query),
+      creator: Array.isArray(v.authors) ? v.authors.join(", ") : "",
+      year: String(v.publishedDate || "").slice(0, 4),
+      poster: rawThumb,
+      backdrop: "",
+      overview: String(v.description || "").replace(/<[^>]+>/g, " ").slice(0, 400),
+      genres: Array.isArray(v.categories) ? v.categories.slice(0, 3).map(String) : [],
+      voteAverage: avg > 0 ? Number((avg * 2).toFixed(1)) : 0,
+      voteCount: Number(v.ratingsCount || 0),
+      runtimeMinutes: 0,
+      pageCount: Number(v.pageCount || 0),
+      budget: 0,
+      revenue: 0,
+      companies: v.publisher ? [String(v.publisher)] : [],
+      providersBR: ["Kindle / Amazon", "Livrarias"],
+    };
+  }
+
+  const ol = await fetchJsonSafe(
+    `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=2`
+  );
+  const doc = ol?.docs?.[0];
+  if (!doc) return null;
+  return {
+    id: 0,
+    mediaType: "book",
+    title: String(doc.title || query),
+    originalTitle: String(doc.title || query),
+    creator: Array.isArray(doc.author_name) ? doc.author_name.slice(0, 2).join(", ") : "",
+    year: String(doc.first_publish_year || ""),
+    poster: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : "",
+    backdrop: "",
+    overview: "",
+    genres: Array.isArray(doc.subject) ? doc.subject.slice(0, 3).map(String) : [],
+    voteAverage: doc.ratings_average ? Number((Number(doc.ratings_average) * 2).toFixed(1)) : 0,
+    voteCount: Number(doc.ratings_count || 0),
+    runtimeMinutes: 0,
+    pageCount: Number(doc.number_of_pages_median || 0),
+    budget: 0,
+    revenue: 0,
+    companies: [],
+    providersBR: ["Kindle / Amazon", "Livrarias"],
+  };
+}
+
+async function resolveMusicMedia(query: string): Promise<MediaSnapshot | null> {
+  const data = await fetchJsonSafe(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=3`
+  );
+  const track = (data?.results || [])[0];
+  if (!track) return null;
+  const poster = String(track.artworkUrl100 || "").replace("100x100bb", "600x600bb");
+  const minutes = track.trackTimeMillis ? Math.max(1, Math.round(Number(track.trackTimeMillis) / 60000)) : 0;
+  return {
+    id: Number(track.trackId || 0),
+    mediaType: "music",
+    title: track.artistName ? `${track.trackName} — ${track.artistName}` : String(track.trackName || query),
+    originalTitle: String(track.trackName || query),
+    creator: String(track.artistName || ""),
+    year: String(track.releaseDate || "").slice(0, 4),
+    poster,
+    backdrop: "",
+    overview: track.collectionName ? `Álbum: ${track.collectionName}` : "",
+    genres: track.primaryGenreName ? [String(track.primaryGenreName)] : [],
+    voteAverage: 0,
+    voteCount: 0,
+    runtimeMinutes: minutes,
+    pageCount: 0,
+    budget: 0,
+    revenue: 0,
+    companies: track.collectionName ? [String(track.collectionName)] : [],
+    providersBR: ["Spotify", "YouTube Music", "Apple Music"],
+  };
+}
+
 async function resolveTmdbMedia(
   query: string,
   preferredType: "movie" | "series",
   apiKey: string
-): Promise<TmdbMediaSnapshot | null> {
+): Promise<MediaSnapshot | null> {
   const endpoint = preferredType === "series" ? "tv" : "movie";
   const searchData = await fetchJsonSafe(
     `https://api.themoviedb.org/3/search/${endpoint}?api_key=${apiKey}&query=${encodeURIComponent(query)}&language=pt-BR`
@@ -135,6 +232,7 @@ async function resolveTmdbMedia(
     mediaType: resolvedType,
     title: String(d.title || d.name || query),
     originalTitle: String(d.original_title || d.original_name || d.title || d.name || query),
+    creator: "",
     year,
     poster: d.poster_path ? `https://image.tmdb.org/t/p/w500${d.poster_path}` : "",
     backdrop: d.backdrop_path ? `https://image.tmdb.org/t/p/w780${d.backdrop_path}` : "",
@@ -143,6 +241,7 @@ async function resolveTmdbMedia(
     voteAverage: Number(d.vote_average || 0),
     voteCount: Number(d.vote_count || 0),
     runtimeMinutes,
+    pageCount: 0,
     budget: Number(d.budget || 0),
     revenue: Number(d.revenue || 0),
     companies: (d.production_companies || [])
@@ -151,6 +250,16 @@ async function resolveTmdbMedia(
       .filter(Boolean),
     providersBR,
   };
+}
+
+async function resolveAnyMedia(
+  query: string,
+  mediaType: AdvisorMediaType,
+  tmdbKey: string
+): Promise<MediaSnapshot | null> {
+  if (mediaType === "book") return resolveBookMedia(query);
+  if (mediaType === "music") return resolveMusicMedia(query);
+  return resolveTmdbMedia(query, mediaType, tmdbKey);
 }
 
 async function resolveOmdbRatings(
@@ -228,7 +337,7 @@ async function writeCache(cacheKey: string, payload: any): Promise<void> {
 }
 
 /**
- * 1. MODO "VALE A PENA ASSISTIR?" (Raio-X rápido sem spoiler + orçamento/produção)
+ * 1. MODO "VALE A PENA?" — Filmes, Séries, Livros e Músicas (100% sem spoiler)
  */
 export const evaluateMovieWorth = onCall(
   {
@@ -239,54 +348,67 @@ export const evaluateMovieWorth = onCall(
   },
   async (request) => {
     const title = String(request.data?.title || "").trim();
-    const mediaType: "movie" | "series" = request.data?.mediaType === "series" ? "series" : "movie";
+    const mediaType = normalizeMediaType(request.data?.mediaType);
     if (!title) {
-      throw new HttpsError("invalid-argument", "Informe o nome do filme ou série.");
+      throw new HttpsError("invalid-argument", "Informe o nome da obra.");
     }
 
-    const cacheKey = slugifyCacheKey(["worth-v1", mediaType, title]);
+    const cacheKey = slugifyCacheKey(["worth-v2", mediaType, title]);
     const cached = await readCache(cacheKey);
     if (cached) return { ...cached, cached: true };
 
-    const tmdb = await resolveTmdbMedia(title, mediaType, tmdbApiKey.value());
-    const omdb = await resolveOmdbRatings(
-      tmdb?.originalTitle || title,
-      tmdb?.year || "",
-      omdbApiKey.value()
-    );
+    const meta = await resolveAnyMedia(title, mediaType, tmdbApiKey.value());
+    const omdb =
+      mediaType === "movie" || mediaType === "series"
+        ? await resolveOmdbRatings(meta?.originalTitle || title, meta?.year || "", omdbApiKey.value())
+        : {};
 
-    const budgetText = formatUsd(tmdb?.budget);
-    const revenueText = formatUsd(tmdb?.revenue) || omdb.boxOffice || "";
-    const tmdbScoreText = tmdb?.voteAverage ? `${tmdb.voteAverage.toFixed(1)}/10 (${tmdb.voteCount} votos)` : "indisponível";
+    const budgetText =
+      mediaType === "book"
+        ? meta?.pageCount
+          ? `${meta.pageCount} páginas`
+          : ""
+        : formatUsd(meta?.budget);
+    const revenueText = formatUsd(meta?.revenue) || omdb.boxOffice || "";
+    const categoryLabel =
+      mediaType === "book"
+        ? "Livro"
+        : mediaType === "music"
+        ? "Música"
+        : mediaType === "series"
+        ? "Série"
+        : "Filme";
 
-    const prompt = `Você é um curador de cinema honesto e direto. O usuário quer saber ANTES de dar play se vale a pena assistir "${tmdb?.title || title}" (${tmdb?.year || "ano desconhecido"}), SEM NENHUM SPOILER, para não perder tempo com filme fraco ou produção amadora.
+    const extraInstruction =
+      mediaType === "book"
+        ? "Avalie clareza da escrita, ritmo de leitura, profundidade e nível de complexidade (ex: Leitura Fluida, Denso e Profundo, Clássico Essencial, Superficial)."
+        : mediaType === "music"
+        ? "Avalie qualidade da letra, produção sonora, impacto emocional e relevância artística (ex: Clássico Atemporal, Produção Primorosa, Hit Envolvente, Comum/Repetitiva)."
+        : "Seja honesto sobre orçamento e produção: diferencie claramente 'baixo orçamento genial/indie aclamado' de 'filme B / produção fraca'.";
+
+    const prompt = `Você é um curador cultural honesto e direto. O usuário quer saber ANTES de consumir se vale a pena investir tempo nesta obra (${categoryLabel}): "${meta?.title || title}" (${meta?.year || "ano desconhecido"}), SEM NENHUM SPOILER.
 
 DADOS VERIFICADOS:
-- Título: ${tmdb?.title || title} (Original: ${tmdb?.originalTitle || title})
-- Tipo: ${mediaType === "series" ? "Série" : "Filme"}
-- Gêneros: ${tmdb?.genres?.join(", ") || "não informado"}
-- Duração: ${tmdb?.runtimeMinutes ? `${tmdb.runtimeMinutes} min` : "não informado"}
-- Orçamento TMDB: ${budgetText || "não divulgado"}
-- Bilheteria: ${revenueText || "não divulgada"}
-- Produtoras: ${tmdb?.companies?.join(", ") || "não informado"}
-- Nota TMDB: ${tmdbScoreText}
-- Nota IMDb: ${omdb.imdbRating || "não disponível"} (${omdb.imdbVotes || ""})
-- Rotten Tomatoes: ${omdb.rottenTomatoes || "não disponível"}
-- Metacritic: ${omdb.metacritic || "não disponível"}
-- Prêmios: ${omdb.awards || "não informado"}
-- Sinopse: ${tmdb?.overview || "não informada"}
+- Título: ${meta?.title || title}
+- Criador/Autor/Artista: ${meta?.creator || "não informado"}
+- Categoria: ${categoryLabel}
+- Gêneros: ${meta?.genres?.join(", ") || "não informado"}
+- Extensão/Duração: ${meta?.pageCount ? `${meta.pageCount} páginas` : meta?.runtimeMinutes ? `${meta.runtimeMinutes} min` : "não informado"}
+- Orçamento / Escala: ${budgetText || "não divulgado"} | Bilheteria: ${revenueText || "n/d"}
+- Nota base: ${meta?.voteAverage ? `${meta.voteAverage.toFixed(1)}/10` : "n/d"} | IMDb: ${omdb.imdbRating || "n/d"} | RT: ${omdb.rottenTomatoes || "n/d"}
+- Sinopse/Contexto: ${meta?.overview || "não informado"}
 
 REGRAS:
-1. ZERO SPOILERS. Nunca revele finais ou viradas.
-2. Seja honesto sobre orçamento e produção: diferencie claramente "baixo orçamento genial/indie aclamado" de "filme B / produção fraca".
-3. Responda ESTRITAMENTE neste formato JSON válido em português do Brasil:
+1. ZERO SPOILERS.
+2. ${extraInstruction}
+3. Responda ESTRITAMENTE neste JSON válido em português do Brasil:
 {
   "verdictBadge": "OBRIGATORIO" | "VALE_MUITO" | "SE_CURTIR_GENERO" | "PODE_PULAR",
-  "verdictLabel": "frase curta de impacto (ex: Vale muito a pena assistir)",
+  "verdictLabel": "frase curta de impacto",
   "decifraScore": 8.4,
   "productionScale": "SUPERPRODUCAO" | "GRANDE_ESTUDIO" | "MEDIO_PORTE" | "INDIE_GENIAL" | "BAIXO_ORCAMENTO_FRACO",
-  "productionScaleLabel": "ex: Superprodução de estúdio",
-  "productionNote": "1 ou 2 frases diretas avaliando acabamento técnico, orçamento e ritmo",
+  "productionScaleLabel": "rótulo adequado à categoria (ex: Superprodução / Clássico Literário / Produção Atemporal)",
+  "productionNote": "1 ou 2 frases diretas avaliando acabamento técnico, ritmo e qualidade geral",
   "summaryNoSpoiler": "2 frases objetivas sem spoiler sobre a proposta da obra",
   "pros": ["ponto forte 1", "ponto forte 2", "ponto forte 3"],
   "cons": ["ponto de atenção 1", "ponto de atenção 2"],
@@ -297,29 +419,29 @@ REGRAS:
     const aiData = await callGeminiJson(prompt, geminiApiKey.value());
 
     const payload = {
-      title: tmdb?.title || title,
-      originalTitle: tmdb?.originalTitle || title,
-      year: tmdb?.year || "",
-      poster: tmdb?.poster || "",
-      genres: tmdb?.genres || [],
-      runtimeMinutes: tmdb?.runtimeMinutes || 0,
+      title: meta?.title || title,
+      originalTitle: meta?.originalTitle || title,
+      year: meta?.year || "",
+      poster: meta?.poster || "",
+      genres: meta?.genres || [],
+      runtimeMinutes: meta?.runtimeMinutes || 0,
       budgetFormatted: budgetText || "",
       revenueFormatted: revenueText || "",
-      providersBR: tmdb?.providersBR || [],
+      providersBR: meta?.providersBR || [],
       ratings: {
-        tmdb: tmdb?.voteAverage ? Number(tmdb.voteAverage.toFixed(1)) : null,
-        tmdbVotes: tmdb?.voteCount || 0,
+        tmdb: meta?.voteAverage ? Number(meta.voteAverage.toFixed(1)) : null,
+        tmdbVotes: meta?.voteCount || 0,
         imdb: omdb.imdbRating || null,
         rottenTomatoes: omdb.rottenTomatoes || null,
         metacritic: omdb.metacritic || null,
-        decifra: Number(aiData?.decifraScore) || (tmdb?.voteAverage ? Number(tmdb.voteAverage.toFixed(1)) : 7.0),
+        decifra: Number(aiData?.decifraScore) || (meta?.voteAverage ? Number(meta.voteAverage.toFixed(1)) : 7.5),
       },
       verdictBadge: aiData?.verdictBadge || "SE_CURTIR_GENERO",
-      verdictLabel: String(aiData?.verdictLabel || "Assista se curtir o gênero"),
+      verdictLabel: String(aiData?.verdictLabel || "Vale conhecer se curtir o estilo"),
       productionScale: aiData?.productionScale || "MEDIO_PORTE",
-      productionScaleLabel: String(aiData?.productionScaleLabel || "Produção padrão"),
+      productionScaleLabel: String(aiData?.productionScaleLabel || "Qualidade verificada"),
       productionNote: String(aiData?.productionNote || ""),
-      summaryNoSpoiler: String(aiData?.summaryNoSpoiler || tmdb?.overview || ""),
+      summaryNoSpoiler: String(aiData?.summaryNoSpoiler || meta?.overview || ""),
       pros: Array.isArray(aiData?.pros) ? aiData.pros.slice(0, 4).map(String) : [],
       cons: Array.isArray(aiData?.cons) ? aiData.cons.slice(0, 3).map(String) : [],
       forWho: String(aiData?.forWho || ""),
@@ -332,7 +454,7 @@ REGRAS:
 );
 
 /**
- * 2. COMPARADOR DE SIMILARIDADE (% DE MATCH ENTRE 1 A 3 FILMES DE REFERÊNCIA E UM FILME ALVO)
+ * 2. COMPARADOR DE SIMILARIDADE (% DE MATCH ENTRE 1 A 3 OBRAS E UMA OBRA ALVO)
  */
 export const compareMoviesMatch = onCall(
   {
@@ -352,77 +474,87 @@ export const compareMoviesMatch = onCall(
       .filter(Boolean)
       .slice(0, 3);
     const targetTitle = String(request.data?.targetTitle || "").trim();
-    const mediaType: "movie" | "series" = request.data?.mediaType === "series" ? "series" : "movie";
+    const mediaType = normalizeMediaType(request.data?.mediaType);
 
     if (referenceTitles.length === 0 || !targetTitle) {
       throw new HttpsError(
         "invalid-argument",
-        "Informe de 1 a 3 filmes de referência e o filme que deseja comparar."
+        "Informe de 1 a 3 obras de referência e a obra que deseja comparar."
       );
     }
 
-    const cacheKey = slugifyCacheKey(["match-v1", mediaType, ...referenceTitles, "vs", targetTitle]);
+    const cacheKey = slugifyCacheKey(["match-v2", mediaType, ...referenceTitles, "vs", targetTitle]);
     const cached = await readCache(cacheKey);
     if (cached) return { ...cached, cached: true };
 
     const tKey = tmdbApiKey.value();
     const oKey = omdbApiKey.value();
 
-    const [targetTmdb, ...refTmdbs] = await Promise.all([
-      resolveTmdbMedia(targetTitle, mediaType, tKey),
-      ...referenceTitles.map((ref) => resolveTmdbMedia(ref, mediaType, tKey)),
+    const [targetMeta, ...refMetas] = await Promise.all([
+      resolveAnyMedia(targetTitle, mediaType, tKey),
+      ...referenceTitles.map((ref) => resolveAnyMedia(ref, mediaType, tKey)),
     ]);
 
-    const targetOmdb = await resolveOmdbRatings(
-      targetTmdb?.originalTitle || targetTitle,
-      targetTmdb?.year || "",
-      oKey
-    );
+    const targetOmdb =
+      mediaType === "movie" || mediaType === "series"
+        ? await resolveOmdbRatings(targetMeta?.originalTitle || targetTitle, targetMeta?.year || "", oKey)
+        : {};
 
     const refsSummary = referenceTitles
       .map((refName, idx) => {
-        const r = refTmdbs[idx];
-        return `${idx + 1}. "${r?.title || refName}" (${r?.year || "?"}) | Gêneros: ${r?.genres?.join(", ") || "?"} | Nota TMDB: ${r?.voteAverage ? r.voteAverage.toFixed(1) : "?"} | Orçamento: ${formatUsd(r?.budget) || "n/d"} | Sinopse: ${(r?.overview || "").slice(0, 220)}`;
+        const r = refMetas[idx];
+        return `${idx + 1}. "${r?.title || refName}" (${r?.year || "?"}) | Criador: ${r?.creator || "?"} | Gêneros: ${r?.genres?.join(", ") || "?"} | Nota: ${r?.voteAverage ? r.voteAverage.toFixed(1) : "?"} | Sinopse: ${(r?.overview || "").slice(0, 200)}`;
       })
       .join("\n");
 
-    const prompt = `Você é um especialista em recomendação cinematográfica. O usuário GOSTOU destes ${referenceTitles.length} filme(s)/série(s) de referência:
+    const dimensionsTemplate =
+      mediaType === "book"
+        ? `    { "label": "Estilo e Escrita", "score": 88 },
+    { "label": "Ritmo de Leitura", "score": 82 },
+    { "label": "Profundidade Temática", "score": 85 },
+    { "label": "Atmosfera e Imersão", "score": 84 },
+    { "label": "Impacto Emocional", "score": 86 }`
+        : mediaType === "music"
+        ? `    { "label": "Vibe e Atmosfera", "score": 88 },
+    { "label": "Letra e Mensagem", "score": 84 },
+    { "label": "Ritmo e Energia", "score": 82 },
+    { "label": "Produção Sonora", "score": 85 },
+    { "label": "Carga Emocional", "score": 86 }`
+        : `    { "label": "Clima e Atmosfera", "score": 88 },
+    { "label": "Ritmo e Tensão", "score": 82 },
+    { "label": "Nível de Produção", "score": 85 },
+    { "label": "Profundidade do Roteiro", "score": 80 },
+    { "label": "Fator Reviravolta", "score": 86 }`;
+
+    const prompt = `Você é um especialista em curadoria cultural. O usuário GOSTOU destas ${referenceTitles.length} obra(s) de referência:
 ${refsSummary}
 
-E quer saber o quanto o filme/série ALVO abaixo é parecido com o gosto dele (em % de 0 a 100 e nota de 0 a 10), SEM DAR SPOILERS:
-- ALVO: "${targetTmdb?.title || targetTitle}" (${targetTmdb?.year || "?"})
-- Gêneros: ${targetTmdb?.genres?.join(", ") || "?"}
-- Nota TMDB: ${targetTmdb?.voteAverage ? targetTmdb.voteAverage.toFixed(1) : "?"} | IMDb: ${targetOmdb.imdbRating || "n/d"} | RT: ${targetOmdb.rottenTomatoes || "n/d"}
-- Orçamento: ${formatUsd(targetTmdb?.budget) || "n/d"} | Bilheteria: ${formatUsd(targetTmdb?.revenue) || targetOmdb.boxOffice || "n/d"}
-- Sinopse: ${(targetTmdb?.overview || "").slice(0, 320)}
+E quer saber o quanto a obra ALVO abaixo combina com o gosto dele (em % de 0 a 100 e nota de 0 a 10), SEM SPOILERS:
+- ALVO: "${targetMeta?.title || targetTitle}" (${targetMeta?.year || "?"})
+- Criador: ${targetMeta?.creator || "?"} | Gêneros: ${targetMeta?.genres?.join(", ") || "?"}
+- Nota: ${targetMeta?.voteAverage ? targetMeta.voteAverage.toFixed(1) : "?"} | IMDb: ${targetOmdb.imdbRating || "n/d"}
+- Sinopse/Contexto: ${(targetMeta?.overview || "").slice(0, 300)}
 
-REGRAS:
-1. ZERO SPOILERS.
-2. Se o filme alvo tiver orçamento/qualidade muito inferior às referências, penalize a nota e avise com honestidade.
-3. Responda ESTRITAMENTE neste JSON em português do Brasil:
+Responda ESTRITAMENTE neste JSON em português do Brasil (ZERO SPOILERS):
 {
   "matchPercent": 84,
   "matchScore": 8.4,
   "verdictLabel": "Altíssima compatibilidade",
   "perReferenceMatches": [
-    { "title": "nome exato da referência", "matchPercent": 86, "reason": "1 frase curta explicando a conexão" }
+    { "title": "nome da referência", "matchPercent": 86, "reason": "1 frase curta explicando a conexão" }
   ],
   "dimensions": [
-    { "label": "Clima e Atmosfera", "score": 88 },
-    { "label": "Ritmo e Tensão", "score": 82 },
-    { "label": "Nível de Produção", "score": 85 },
-    { "label": "Profundidade do Roteiro", "score": 80 },
-    { "label": "Fator Reviravolta", "score": 86 }
+${dimensionsTemplate}
   ],
   "commonPoints": ["semelhança 1", "semelhança 2", "semelhança 3"],
   "keyDifferences": ["diferença 1", "diferença 2"],
-  "recommendation": "2 frases diretas dizendo se vale dar play considerando o perfil das referências"
+  "recommendation": "2 frases diretas dizendo se vale a pena considerando as referências"
 }`;
 
     const aiData = await callGeminiJson(prompt, geminiApiKey.value());
 
     const perRef = referenceTitles.map((refName, idx) => {
-      const r = refTmdbs[idx];
+      const r = refMetas[idx];
       const aiItem = (aiData?.perReferenceMatches || [])[idx] || {};
       return {
         title: r?.title || refName,
@@ -436,14 +568,19 @@ REGRAS:
 
     const payload = {
       target: {
-        title: targetTmdb?.title || targetTitle,
-        year: targetTmdb?.year || "",
-        poster: targetTmdb?.poster || "",
-        genres: targetTmdb?.genres || [],
-        tmdbRating: targetTmdb?.voteAverage ? Number(targetTmdb.voteAverage.toFixed(1)) : null,
+        title: targetMeta?.title || targetTitle,
+        year: targetMeta?.year || "",
+        poster: targetMeta?.poster || "",
+        genres: targetMeta?.genres || [],
+        tmdbRating: targetMeta?.voteAverage ? Number(targetMeta.voteAverage.toFixed(1)) : null,
         imdbRating: targetOmdb.imdbRating || null,
-        budgetFormatted: formatUsd(targetTmdb?.budget),
-        providersBR: targetTmdb?.providersBR || [],
+        budgetFormatted:
+          mediaType === "book"
+            ? targetMeta?.pageCount
+              ? `${targetMeta.pageCount} págs.`
+              : ""
+            : formatUsd(targetMeta?.budget),
+        providersBR: targetMeta?.providersBR || [],
       },
       matchPercent: Math.max(0, Math.min(100, Math.round(Number(aiData?.matchPercent ?? 70)))),
       matchScore: Number((Number(aiData?.matchScore ?? (Number(aiData?.matchPercent ?? 70) / 10))).toFixed(1)),
@@ -455,11 +592,11 @@ REGRAS:
             score: Math.max(0, Math.min(100, Math.round(Number(d?.score ?? 70)))),
           }))
         : [
-            { label: "Clima e Atmosfera", score: 75 },
-            { label: "Ritmo e Tensão", score: 75 },
-            { label: "Nível de Produção", score: 75 },
-            { label: "Profundidade do Roteiro", score: 75 },
-            { label: "Fator Reviravolta", score: 75 },
+            { label: "Atmosfera", score: 75 },
+            { label: "Ritmo", score: 75 },
+            { label: "Qualidade", score: 75 },
+            { label: "Profundidade", score: 75 },
+            { label: "Impacto", score: 75 },
           ],
       commonPoints: Array.isArray(aiData?.commonPoints) ? aiData.commonPoints.slice(0, 4).map(String) : [],
       keyDifferences: Array.isArray(aiData?.keyDifferences) ? aiData.keyDifferences.slice(0, 3).map(String) : [],
@@ -472,7 +609,7 @@ REGRAS:
 );
 
 /**
- * 3. RECOMENDADOR DE FILMES/SÉRIES SEMELHANTES (1 A 3 REFERÊNCIAS + FILTRO ANTI-FILME-FRACO)
+ * 3. RECOMENDADOR DE OBRAS SEMELHANTES (Filmes, Séries, Livros e Músicas — 1 a 3 referências)
  */
 export const getSimilarMovies = onCall(
   {
@@ -491,75 +628,96 @@ export const getSimilarMovies = onCall(
       .map((t) => String(t || "").trim())
       .filter(Boolean)
       .slice(0, 3);
-    const mediaType: "movie" | "series" = request.data?.mediaType === "series" ? "series" : "movie";
+    const mediaType = normalizeMediaType(request.data?.mediaType);
     const filter = String(request.data?.filter || "all");
 
     if (referenceTitles.length === 0) {
-      throw new HttpsError("invalid-argument", "Informe de 1 a 3 filmes ou séries que você gostou.");
+      throw new HttpsError("invalid-argument", "Informe de 1 a 3 obras que você gostou.");
     }
 
-    const cacheKey = slugifyCacheKey(["similar-v1", mediaType, filter, ...referenceTitles]);
+    const cacheKey = slugifyCacheKey(["similar-v2", mediaType, filter, ...referenceTitles]);
     const cached = await readCache(cacheKey);
     if (cached) return { ...cached, cached: true };
 
     const tKey = tmdbApiKey.value();
     const resolvedRefs = (
-      await Promise.all(referenceTitles.map((ref) => resolveTmdbMedia(ref, mediaType, tKey)))
-    ).filter((r): r is TmdbMediaSnapshot => Boolean(r));
+      await Promise.all(referenceTitles.map((ref) => resolveAnyMedia(ref, mediaType, tKey)))
+    ).filter((r): r is MediaSnapshot => Boolean(r));
 
     const refIds = new Set(resolvedRefs.map((r) => r.id));
-
-    // Coleta recomendações reais do TMDB para cada referência
     const candidateMap = new Map<number, any>();
-    await Promise.all(
-      resolvedRefs.map(async (ref) => {
-        const [recs, sims] = await Promise.all([
-          fetchJsonSafe(
-            `https://api.themoviedb.org/3/${ref.mediaType}/${ref.id}/recommendations?api_key=${tKey}&language=pt-BR&page=1`
-          ),
-          fetchJsonSafe(
-            `https://api.themoviedb.org/3/${ref.mediaType}/${ref.id}/similar?api_key=${tKey}&language=pt-BR&page=1`
-          ),
-        ]);
-        const merged = [...(recs?.results || []), ...(sims?.results || [])];
-        for (const item of merged) {
-          if (!item?.id || refIds.has(item.id)) continue;
-          const voteAvg = Number(item.vote_average || 0);
-          const voteCnt = Number(item.vote_count || 0);
-          const minRating = filter === "high_rated" ? 7.2 : 6.4;
-          if (voteAvg < minRating || voteCnt < 120) continue;
 
-          const existing = candidateMap.get(item.id);
-          if (existing) {
-            existing._hits += 1;
-          } else {
-            candidateMap.set(item.id, {
-              id: item.id,
-              mediaType: ref.mediaType,
-              title: String(item.title || item.name || ""),
-              year: String(item.release_date || item.first_air_date || "").slice(0, 4),
-              poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
-              voteAverage: Number(voteAvg.toFixed(1)),
-              voteCount: voteCnt,
-              overview: String(item.overview || ""),
-              _hits: 1,
-            });
+    // Para filmes/séries, pré-busca candidatos reais do TMDB filtrando filmes fracos
+    if (mediaType === "movie" || mediaType === "series") {
+      await Promise.all(
+        resolvedRefs.map(async (ref) => {
+          const [recs, sims] = await Promise.all([
+            fetchJsonSafe(
+              `https://api.themoviedb.org/3/${ref.mediaType}/${ref.id}/recommendations?api_key=${tKey}&language=pt-BR&page=1`
+            ),
+            fetchJsonSafe(
+              `https://api.themoviedb.org/3/${ref.mediaType}/${ref.id}/similar?api_key=${tKey}&language=pt-BR&page=1`
+            ),
+          ]);
+          const merged = [...(recs?.results || []), ...(sims?.results || [])];
+          for (const item of merged) {
+            if (!item?.id || refIds.has(item.id)) continue;
+            const voteAvg = Number(item.vote_average || 0);
+            const voteCnt = Number(item.vote_count || 0);
+            const minRating = filter === "high_rated" ? 7.2 : 6.4;
+            if (voteAvg < minRating || voteCnt < 120) continue;
+
+            const existing = candidateMap.get(item.id);
+            if (existing) {
+              existing._hits += 1;
+            } else {
+              candidateMap.set(item.id, {
+                id: item.id,
+                mediaType: ref.mediaType,
+                title: String(item.title || item.name || ""),
+                year: String(item.release_date || item.first_air_date || "").slice(0, 4),
+                poster: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : "",
+                voteAverage: Number(voteAvg.toFixed(1)),
+                voteCount: voteCnt,
+                overview: String(item.overview || ""),
+                _hits: 1,
+              });
+            }
           }
-        }
-      })
-    );
+        })
+      );
+    }
 
     const topCandidates = Array.from(candidateMap.values())
       .sort((a, b) => b._hits - a._hits || b.voteAverage - a.voteAverage || b.voteCount - a.voteCount)
       .slice(0, 14);
 
     const filterHint: Record<string, string> = {
-      all: "Equilibre altíssima semelhança de clima/roteiro com ótima qualidade de produção.",
-      high_rated: "Priorize obras aclamadas pela crítica e público (nota alta 7.5+).",
-      big_budget: "Priorize grandes produções com acabamento cinematográfico impecável e orçamento robusto.",
-      twist: "Priorize obras com suspense intenso e reviravoltas inteligentes.",
-      short: "Priorize obras ágeis, envolventes e sem enrolação.",
+      all: "Equilibre altíssima semelhança de clima/estilo com ótima qualidade.",
+      high_rated: "Priorize obras amplamente aclamadas pela crítica e público.",
+      big_budget: mediaType === "book"
+        ? "Priorize clássicos consagrados ou obras literárias profundas."
+        : mediaType === "music"
+        ? "Priorize faixas com letras profundas e produção marcante."
+        : "Priorize grandes produções com acabamento cinematográfico impecável.",
+      twist: mediaType === "music"
+        ? "Priorize músicas com a mesma atmosfera/vibe emocional."
+        : "Priorize obras com suspense intenso e reviravoltas inteligentes.",
+      short: mediaType === "book"
+        ? "Priorize livros mais curtos e de leitura fluida."
+        : mediaType === "music"
+        ? "Priorize músicas envolventes com alta energia."
+        : "Priorize obras ágeis, envolventes e sem enrolação.",
     };
+
+    const categoryPlural =
+      mediaType === "book"
+        ? "livros"
+        : mediaType === "music"
+        ? "músicas (no formato 'Nome da Música — Artista')"
+        : mediaType === "series"
+        ? "séries"
+        : "filmes";
 
     const candidatesText = topCandidates
       .map(
@@ -568,23 +726,20 @@ export const getSimilarMovies = onCall(
       )
       .join("\n");
 
-    const prompt = `Você é um curador de cinema. O usuário gostou de: ${referenceTitles.map((t) => `"${t}"`).join(", ")}.
+    const prompt = `Você é um curador cultural. O usuário gostou de: ${referenceTitles.map((t) => `"${t}"`).join(", ")}.
 Preferência de filtro: ${filterHint[filter] || filterHint.all}
 
-Abaixo estão candidatos reais já pré-filtrados do TMDB (sem filmes fracos):
-${candidatesText || "Nenhum candidato TMDB retornado — sugira 6 obras reais excelentes e muito parecidas."}
-
-Escolha os 6 MELHORES filmes/séries (priorizando fortemente os candidatos listados acima quando houver) e retorne ESTRITAMENTE este JSON em português do Brasil, ZERO SPOILERS:
+${candidatesText ? `Candidatos reais já pré-filtrados:\n${candidatesText}\n\nEscolha os 6 MELHORES` : `Sugira os 6 MELHORES ${categoryPlural} reais, aclamados e muito parecidos (sem indicar obras fracas ou desconhecidas)`} e retorne ESTRITAMENTE este JSON em português do Brasil, ZERO SPOILERS:
 {
-  "tasteSummary": "1 frase curta resumindo o perfil de gosto do usuário com base nas referências",
+  "tasteSummary": "1 frase curta resumindo o perfil de gosto do usuário",
   "recommendations": [
     {
-      "tmdbId": 12345,
-      "title": "Título em português",
+      "tmdbId": 0,
+      "title": "Título da obra",
       "year": "2010",
       "matchPercent": 91,
-      "productionBadge": "Grande Estúdio" | "Superprodução" | "Indie Aclamado" | "Clássico Cult",
-      "reasonNoSpoiler": "1 frase direta e empolgante explicando por que combina com o gosto dele sem dar spoiler"
+      "productionBadge": "Selo curto de qualidade (ex: Clássico Aclamado / Grande Estúdio / Obra Profunda / Hit Atemporal)",
+      "reasonNoSpoiler": "1 frase direta explicando por que combina com o gosto dele sem dar spoiler"
     }
   ]
 }`;
@@ -597,14 +752,14 @@ Escolha os 6 MELHORES filmes/séries (priorizando fortemente os candidatos lista
       aiRecs.map(async (rec: any) => {
         let matched = rec?.tmdbId ? byId.get(Number(rec.tmdbId)) : null;
         if (!matched && rec?.title) {
-          const resolved = await resolveTmdbMedia(String(rec.title), mediaType, tKey);
+          const resolved = await resolveAnyMedia(String(rec.title), mediaType, tKey);
           if (resolved) {
             matched = {
               id: resolved.id,
               title: resolved.title,
               year: resolved.year,
               poster: resolved.poster,
-              voteAverage: Number(resolved.voteAverage.toFixed(1)),
+              voteAverage: resolved.voteAverage ? Number(resolved.voteAverage.toFixed(1)) : null,
               voteCount: resolved.voteCount,
             };
           }
@@ -614,7 +769,7 @@ Escolha os 6 MELHORES filmes/séries (priorizando fortemente os candidatos lista
           year: matched?.year || String(rec?.year || ""),
           poster: matched?.poster || "",
           tmdbRating: matched?.voteAverage || null,
-          matchPercent: Math.max(0, Math.min(100, Math.round(Number(rec?.matchPercent ?? 82)))),
+          matchPercent: Math.max(0, Math.min(100, Math.round(Number(rec?.matchPercent ?? 84)))),
           productionBadge: String(rec?.productionBadge || "Alta Qualidade"),
           reasonNoSpoiler: String(rec?.reasonNoSpoiler || ""),
         };

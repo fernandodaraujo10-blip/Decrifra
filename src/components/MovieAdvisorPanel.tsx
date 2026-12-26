@@ -68,13 +68,33 @@ const VERDICT_STYLES: Record<
   },
 };
 
-const SIMILAR_FILTERS: Array<{ id: SimilarFilter; label: string }> = [
-  { id: 'all', label: 'Equilibrado' },
-  { id: 'high_rated', label: 'Nota Alta 7+' },
-  { id: 'big_budget', label: 'Alto Orçamento' },
-  { id: 'twist', label: 'Suspense / Virada' },
-  { id: 'short', label: 'Ágil / Sem Enrolação' },
-];
+const getSimilarFilters = (mediaType: AdvisorMediaType): Array<{ id: SimilarFilter; label: string }> => {
+  if (mediaType === 'book') {
+    return [
+      { id: 'all', label: 'Equilibrado' },
+      { id: 'high_rated', label: 'Nota Alta' },
+      { id: 'big_budget', label: 'Clássico / Profundo' },
+      { id: 'twist', label: 'Suspense / Virada' },
+      { id: 'short', label: 'Leitura Fluida' },
+    ];
+  }
+  if (mediaType === 'music') {
+    return [
+      { id: 'all', label: 'Equilibrado' },
+      { id: 'high_rated', label: 'Clássicos' },
+      { id: 'big_budget', label: 'Letra Profunda' },
+      { id: 'twist', label: 'Mesma Vibe' },
+      { id: 'short', label: 'Alta Energia' },
+    ];
+  }
+  return [
+    { id: 'all', label: 'Equilibrado' },
+    { id: 'high_rated', label: 'Nota Alta 7+' },
+    { id: 'big_budget', label: 'Alto Orçamento' },
+    { id: 'twist', label: 'Suspense / Virada' },
+    { id: 'short', label: 'Ágil / Sem Enrolação' },
+  ];
+};
 
 export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
   subMode,
@@ -132,9 +152,41 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
     };
   }, [onHasResultChange]);
 
-  const entityLabel = mediaType === 'series' ? 'série' : 'filme';
+  const entityLabel =
+    mediaType === 'book'
+      ? 'livro'
+      : mediaType === 'music'
+      ? 'música'
+      : mediaType === 'series'
+      ? 'série'
+      : 'filme';
+  const entityPluralLabel =
+    mediaType === 'book'
+      ? 'livros'
+      : mediaType === 'music'
+      ? 'músicas'
+      : mediaType === 'series'
+      ? 'séries'
+      : 'filmes';
+  const worthQuestionTitle =
+    mediaType === 'book'
+      ? 'Vale a pena ler?'
+      : mediaType === 'music'
+      ? 'Raio-X da música'
+      : 'Vale a pena assistir?';
+  const worthSubtitle =
+    mediaType === 'book'
+      ? 'Veja nota, extensão, ritmo de leitura e veredito honesto antes de começar.'
+      : mediaType === 'music'
+      ? 'Veja nota, produção sonora, atmosfera e impacto emocional da faixa.'
+      : 'Veja nota real, nível de orçamento/produção e veredito honesto antes de dar play.';
+  const similarFilters = getSimilarFilters(mediaType);
   const quickExamples =
-    mediaType === 'series'
+    mediaType === 'book'
+      ? ['1984', 'Dom Casmurro', 'O Hobbit', 'Crime e Castigo']
+      : mediaType === 'music'
+      ? ['Bohemian Rhapsody', 'Tempo Perdido', 'Imagine', 'Construção']
+      : mediaType === 'series'
       ? ['Dark', 'Breaking Bad', 'Severance', 'True Detective']
       : ['Ilha do Medo', 'Seven', 'Interestelar', 'Parasita'];
 
@@ -230,10 +282,10 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
                 RAIO-X SEM SPOILER
               </p>
               <h3 className="serif text-xl font-bold text-[#1D1814]">
-                Vale a pena assistir?
+                {worthQuestionTitle}
               </h3>
               <p className="text-xs text-[#6B5D4D]">
-                Veja nota real, nível de orçamento/produção e veredito honesto antes de dar play.
+                {worthSubtitle}
               </p>
             </div>
 
@@ -479,7 +531,14 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#6E5C4D]">
-                  {mediaType === 'series' ? 'Séries que você gostou' : 'Filmes que você gostou'} ({matchRefs.length}/3)
+                  {mediaType === 'series'
+                    ? 'Séries que você gostou'
+                    : mediaType === 'book'
+                    ? 'Livros que você gostou'
+                    : mediaType === 'music'
+                    ? 'Músicas que você gostou'
+                    : 'Filmes que você gostou'}{' '}
+                  ({matchRefs.length}/3)
                 </label>
                 {matchRefs.length < 3 && (
                   <button
@@ -517,7 +576,13 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
 
             <div className="space-y-1.5 pt-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-[#6E5C4D]">
-                {mediaType === 'series' ? 'Série que você quer avaliar' : 'Filme que você quer avaliar'}
+                {mediaType === 'series'
+                  ? 'Série que você quer avaliar'
+                  : mediaType === 'book'
+                  ? 'Livro que você quer avaliar'
+                  : mediaType === 'music'
+                  ? 'Música que você quer avaliar'
+                  : 'Filme que você quer avaliar'}
               </label>
               <input
                 type="text"
@@ -695,7 +760,7 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
                 CURADORIA ANTI-FILME-FRACO
               </p>
               <h3 className="serif text-xl font-bold text-[#1D1814]">
-                Indicar {mediaType === 'series' ? 'séries parecidas' : 'filmes parecidos'}
+                Indicar {entityPluralLabel} parecidos
               </h3>
               <p className="text-xs text-[#6B5D4D]">
                 Coloque de 1 a 3 obras que você amou e receba indicações bem avaliadas com % de semelhança.
@@ -744,7 +809,7 @@ export const MovieAdvisorPanel: React.FC<MovieAdvisorPanelProps> = ({
 
             {/* Filtros rápidos */}
             <div className="flex flex-wrap gap-1.5">
-              {SIMILAR_FILTERS.map((f) => (
+              {similarFilters.map((f) => (
                 <button
                   key={f.id}
                   type="button"

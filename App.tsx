@@ -958,8 +958,12 @@ const App: React.FC = () => {
   const [recentSeries, setRecentSeries] = useState<string[]>([]);
 
   const [booksQuery, setBooksQuery] = useState('');
+  const [booksSubMode, setBooksSubMode] = useState<'decipher' | AdvisorSubMode>('decipher');
+  const [booksAdvisorHasResult, setBooksAdvisorHasResult] = useState(false);
   const [booksSpoilerMode, setBooksSpoilerMode] = useState(false);
   const [booksSearchType, setBooksSearchType] = useState<BooksSearchType>('book');
+  const [musicSubMode, setMusicSubMode] = useState<'decipher' | AdvisorSubMode>('decipher');
+  const [musicAdvisorHasResult, setMusicAdvisorHasResult] = useState(false);
   const [offlineMovies, setOfflineMovies] = useState<OfflineAnalysisEntry[]>([]);
   const [offlineBooks, setOfflineBooks] = useState<OfflineAnalysisEntry[]>([]);
   const [offlineMusic, setOfflineMusic] = useState<OfflineAnalysisEntry[]>([]);
@@ -1110,7 +1114,17 @@ const App: React.FC = () => {
     () => setMoviesSubMode('decipher')
   );
   useBackLayer(Boolean(booksResult && activeTab === 'books'), 'books-result', () => setBooksResult(null));
+  useBackLayer(
+    Boolean(booksSubMode !== 'decipher' && activeTab === 'books' && !booksResult),
+    'books-submode',
+    () => setBooksSubMode('decipher')
+  );
   useBackLayer(Boolean(musicResult && activeTab === 'music'), 'music-result', () => setMusicResult(null));
+  useBackLayer(
+    Boolean(musicSubMode !== 'decipher' && activeTab === 'music' && !musicResult),
+    'music-submode',
+    () => setMusicSubMode('decipher')
+  );
   useBackLayer(showLoginModal, 'modal-login', () => setShowLoginModal(false));
   useBackLayer(showAccountModal, 'modal-account', () => {
     setConfirmDeleteAccount(false);
@@ -1554,8 +1568,8 @@ const App: React.FC = () => {
     }
   };
 
-  const runBooksAnalysis = async () => {
-    const cleaned = normalize(booksQuery);
+  const runBooksAnalysis = async (overrideQuery?: string) => {
+    const cleaned = normalize(typeof overrideQuery === 'string' ? overrideQuery : booksQuery);
     if (!cleaned || booksLoading) return;
     const payload = {
       mediaCategory: 'books',
@@ -1726,10 +1740,56 @@ const App: React.FC = () => {
       />
     );
 
+    const hideMusicChrome = musicSubMode !== 'decipher' && musicAdvisorHasResult;
+
     return (
-      <div className={forceMobileView ? (musicResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+      <div className={forceMobileView ? (musicResult ? "h-full" : "h-full flex flex-col gap-2") : (musicSubMode === 'decipher' ? "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2" : "flex flex-col gap-3 max-w-4xl mx-auto w-full")}>
         <div className={`${musicResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
-          <HeaderBlock title="Músicas" subtitle="Interprete letras, emoções e significados" image={MUSIC_HERO_URL} tall />
+          {!hideMusicChrome && <HeaderBlock title="Músicas" subtitle="Interprete letras, emoções e significados" image={MUSIC_HERO_URL} tall />}
+          {!hideMusicChrome && (
+          <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#EAE2D4] border border-[#D8CBB8] p-1">
+            {[
+              { id: 'decipher' as const, label: 'Decifrar' },
+              { id: 'worth' as const, label: 'Vale a Pena?' },
+              { id: 'match' as const, label: 'Match %' },
+              { id: 'similar' as const, label: 'Parecidos' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setMusicAdvisorHasResult(false);
+                  setMusicSubMode(tab.id);
+                }}
+                className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer truncate ${
+                  musicSubMode === tab.id
+                    ? 'bg-[#642D2D] text-[#FAF7F1] shadow-sm'
+                    : 'text-[#5A4736] hover:bg-[#F5EFE3]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          )}
+          {musicSubMode !== 'decipher' ? (
+            <MovieAdvisorPanel
+              subMode={musicSubMode}
+              mediaType="music"
+              onChangeSubMode={(next) => {
+                setMusicAdvisorHasResult(false);
+                setMusicSubMode(next);
+              }}
+              onHasResultChange={setMusicAdvisorHasResult}
+              onDecipherTitle={(chosenTitle) => {
+                setMusicAdvisorHasResult(false);
+                setMusicSubMode('decipher');
+                setMusicSearchType('track');
+                setQuery(chosenTitle);
+                runMusicAnalysis(chosenTitle);
+              }}
+            />
+          ) : (
           <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
             <SegmentedToggle value={musicSearchType} onChange={(v) => setMusicSearchType(v as MusicSearchType)} options={[{ id: 'track', label: 'MÚSICA' }, { id: 'artist', label: 'ARTISTA' }]} />
             <QuickSuggestionsRow
@@ -1854,9 +1914,11 @@ const App: React.FC = () => {
             <InterpretButton disabled={musicLoading || normalize(query).length === 0} loading={musicLoading} onClick={runMusicAnalysis} />
             {musicError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{musicError}</p>}
           </section>
-          {!musicResult && <div className={forceMobileView ? '' : 'md:hidden'}>{musicCards}</div>}
+          )}
+          {!musicResult && musicSubMode === 'decipher' && <div className={forceMobileView ? '' : 'md:hidden'}>{musicCards}</div>}
         </div>
 
+        {(musicResult || musicSubMode === 'decipher') && (
         <div className={musicResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
           {musicResult ? (
             <DecifraResultScreen
@@ -1871,6 +1933,7 @@ const App: React.FC = () => {
             renderDesktopEmptyState('uma música ou artista', Music2, musicCards)
           )}
         </div>
+        )}
       </div>
     );
   };
@@ -2071,10 +2134,56 @@ const App: React.FC = () => {
       />
     );
 
+    const hideBooksChrome = booksSubMode !== 'decipher' && booksAdvisorHasResult;
+
     return (
-      <div className={forceMobileView ? (booksResult ? "h-full" : "h-full flex flex-col gap-2") : "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2"}>
+      <div className={forceMobileView ? (booksResult ? "h-full" : "h-full flex flex-col gap-2") : (booksSubMode === 'decipher' ? "md:grid md:grid-cols-[410px_1fr] lg:grid-cols-[430px_1fr] md:gap-6 md:items-start flex flex-col gap-2" : "flex flex-col gap-3 max-w-4xl mx-auto w-full")}>
         <div className={`${booksResult ? (forceMobileView ? 'hidden' : 'hidden md:flex') : 'flex'} flex-col gap-2.5`}>
-          <HeaderBlock title="Livros" subtitle="Descubra temas, símbolos e camadas da leitura" image={BOOKS_HERO_URL} tall />
+          {!hideBooksChrome && <HeaderBlock title="Livros" subtitle="Descubra temas, símbolos e camadas da leitura" image={BOOKS_HERO_URL} tall />}
+          {!hideBooksChrome && (
+          <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#EAE2D4] border border-[#D8CBB8] p-1">
+            {[
+              { id: 'decipher' as const, label: 'Decifrar' },
+              { id: 'worth' as const, label: 'Vale a Pena?' },
+              { id: 'match' as const, label: 'Match %' },
+              { id: 'similar' as const, label: 'Parecidos' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setBooksAdvisorHasResult(false);
+                  setBooksSubMode(tab.id);
+                }}
+                className={`py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer truncate ${
+                  booksSubMode === tab.id
+                    ? 'bg-[#642D2D] text-[#FAF7F1] shadow-sm'
+                    : 'text-[#5A4736] hover:bg-[#F5EFE3]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          )}
+          {booksSubMode !== 'decipher' ? (
+            <MovieAdvisorPanel
+              subMode={booksSubMode}
+              mediaType="book"
+              onChangeSubMode={(next) => {
+                setBooksAdvisorHasResult(false);
+                setBooksSubMode(next);
+              }}
+              onHasResultChange={setBooksAdvisorHasResult}
+              onDecipherTitle={(chosenTitle) => {
+                setBooksAdvisorHasResult(false);
+                setBooksSubMode('decipher');
+                setBooksSearchType('book');
+                setBooksQuery(chosenTitle);
+                runBooksAnalysis(chosenTitle);
+              }}
+            />
+          ) : (
           <section className="rounded-[1.6rem] bg-[#F2EEE8] border border-[#DED7CB] shadow-[0_12px_26px_rgba(0,0,0,0.12)] p-3 space-y-2.5">
             <SegmentedToggle value={booksSearchType} onChange={(v) => setBooksSearchType(v as BooksSearchType)} options={[{ id: 'book', label: 'LIVRO' }, { id: 'author', label: 'AUTOR' }]} />
             <QuickSuggestionsRow
@@ -2135,9 +2244,11 @@ const App: React.FC = () => {
             <InterpretButton disabled={booksLoading || normalize(booksQuery).length === 0} loading={booksLoading} onClick={runBooksAnalysis} />
             {booksError && <p className="text-red-700 bg-red-100 border border-red-200 rounded-xl px-4 py-3 text-sm">{booksError}</p>}
           </section>
-          {!booksResult && <div className={forceMobileView ? '' : 'md:hidden'}>{booksCards}</div>}
+          )}
+          {!booksResult && booksSubMode === 'decipher' && <div className={forceMobileView ? '' : 'md:hidden'}>{booksCards}</div>}
         </div>
 
+        {(booksResult || booksSubMode === 'decipher') && (
         <div className={booksResult ? 'w-full' : (forceMobileView ? 'hidden' : 'hidden md:block w-full')}>
           {booksResult ? (
             <DecifraResultScreen
@@ -2153,6 +2264,7 @@ const App: React.FC = () => {
             renderDesktopEmptyState('um livro ou autor', BookOpen, booksCards)
           )}
         </div>
+        )}
       </div>
     );
   };

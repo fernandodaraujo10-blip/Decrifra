@@ -1,7 +1,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 
-export type AdvisorMediaType = 'movie' | 'series';
+export type AdvisorMediaType = 'movie' | 'series' | 'book' | 'music';
 export type SimilarFilter = 'all' | 'high_rated' | 'big_budget' | 'twist' | 'short';
 
 export interface MovieWorthResult {
